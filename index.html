@@ -699,7 +699,11 @@
   #result .it .seg.verdict button[data-v="wrong"]:hover { background: var(--crit-wash); color: var(--critical); }
   #result .it .seg.verdict button[data-v="correct"][aria-pressed="true"] { background: var(--good); color: #fff; }
   #result .it .seg.verdict button[data-v="wrong"][aria-pressed="true"] { background: var(--critical); color: #fff; }
-  #result .it .more { padding-left: 54px; }
+  #result .it .more { padding-left: 54px; padding-right: 16px; }
+  #result .it.active .more, #result .it.v-wrong .more { padding-bottom: 12px; }
+  #result .it .more button.quote { box-sizing: border-box; max-width: 100%; }
+  #result .it .more > :last-child:not([hidden]) { margin-bottom: 0; }
+  #result .grp[data-g="visit"] .it .c.first::first-letter { text-transform: uppercase; }
   #result .it .more button.quote, #result .sus button.quote { border-left: 0; border-radius: 8px; background: var(--surface); }
   #result .sub-head { display: flex; gap: 8px; margin: 20px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   #result .grp-head + .sub-head { margin-top: 4px; }
@@ -991,7 +995,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.2.0", build: "46c5242849d4" };
+const APP = { version: "1.2.0", build: "b77f96a28cbb" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
