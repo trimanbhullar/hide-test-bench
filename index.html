@@ -658,6 +658,92 @@
   .warns { margin-bottom: 16px; }
   .cat-table td, .cat-table th { padding: 7px 10px; }
   .theme-btn.btn.sm { padding: 0; }
+  /* calm pass: fewer lines and boxes on the checking screen; type and space carry the structure */
+  #result .review-main > .card { padding: 26px 28px; }
+  #result .doc-head { margin-bottom: 4px; }
+  #result .summary { display: block; border: 0; background: none; padding: 0; margin: 0; }
+  #result .summary b.who { display: block; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 6px; }
+  #result .summary span { display: inline-block; margin-right: 18px; font-size: 14.5px; white-space: nowrap; }
+  #result .doc-state { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
+  #result .jump { gap: 6px; margin: 18px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+  #result .jump button { border: 0; background: var(--surface-2); padding: 5px 12px; font-size: 13px; }
+  #result .jump button:hover { background: var(--surface-3); }
+  #result .jump button .count { background: none; padding: 0; color: var(--muted); font-weight: 500; }
+  #result .jump button.all-done { background: var(--good-wash); }
+  #result .jump button.has-bad { background: var(--crit-wash); }
+  #result .grp, #result .grp:first-of-type { margin-top: 32px; }
+  #result .grp-head { margin-bottom: 12px; }
+  #result .grp-head h3 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+  #result .grp-head h3 .count { background: none; padding: 0; font-size: 15px; font-weight: 500; color: var(--muted); }
+  .add-link { margin-left: auto; border: 0; background: none; color: var(--accent); font: 500 14px var(--body); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .add-link:hover { background: var(--accent-wash); }
+  #result .tbl { border: 0; border-radius: 14px; background: var(--surface-2); }
+  #result .tr { padding: 10px 16px; gap: 2px 16px; }
+  #result .tr.th { padding: 12px 16px 4px; background: none; border-bottom: 0; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  #result .tr.th > span:first-child { visibility: hidden; }
+  #result .it:hover { background: var(--surface-3); }
+  #result .it.active { background: color-mix(in srgb, var(--accent) 13%, var(--surface-2)); box-shadow: none; }
+  #result .it.v-correct { box-shadow: none; }
+  #result .it.v-wrong { box-shadow: none; background: color-mix(in srgb, var(--critical) 9%, var(--surface-2)); }
+  #result .it .seq { width: 22px; height: 22px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  #result .it.v-correct .seq, #result .it.v-wrong .seq { font-size: 0; background: none; }
+  #result .it.v-correct .seq::after { content: "\2713"; font-size: 15px; font-weight: 700; color: var(--good); }
+  #result .it.v-wrong .seq::after { content: "\2715"; font-size: 13px; font-weight: 700; color: var(--critical); }
+  #result .it .c.first { font-weight: 600; }
+  #result .it .c.val { font-size: 16px; font-weight: 600; }
+  #result .it .seg.verdict { gap: 8px; }
+  #result .it .seg.verdict button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--text-2);
+    font-size: 15px; font-weight: 600; opacity: .6; box-shadow: none; transition: opacity .15s, background-color .15s, color .15s; }
+  #result .it:hover .seg.verdict button, #result .it.active .seg.verdict button, #result .it .seg.verdict button[aria-pressed="true"], #result .it .seg.verdict button:focus-visible { opacity: 1; }
+  #result .it .seg.verdict button[data-v="correct"]:hover { background: var(--good-wash); color: var(--good); }
+  #result .it .seg.verdict button[data-v="wrong"]:hover { background: var(--crit-wash); color: var(--critical); }
+  #result .it .seg.verdict button[data-v="correct"][aria-pressed="true"] { background: var(--good); color: #fff; }
+  #result .it .seg.verdict button[data-v="wrong"][aria-pressed="true"] { background: var(--critical); color: #fff; }
+  #result .it .more { padding-left: 54px; }
+  #result .it .more button.quote, #result .sus button.quote { border-left: 0; border-radius: 8px; background: var(--surface); }
+  #result .sub-head { display: flex; gap: 8px; margin: 20px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  #result .grp-head + .sub-head { margin-top: 4px; }
+  #result .quiet-line { margin: 8px 2px 0; font-size: 14px; color: var(--muted); }
+  .named-list { border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+  .named { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 4px 16px; align-items: baseline; width: 100%; padding: 11px 16px; border: 0; border-top: 1px solid var(--border);
+    background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .named:first-child { border-top: 0; }
+  .named:hover { background: var(--surface-3); }
+  .named b { font-size: 15.5px; font-weight: 600; }
+  .named span { font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
+  #result .sus { border: 0; border-radius: 14px; background: var(--surface-2); padding: 16px 18px; box-shadow: none; }
+  #result .sus.v-agree { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--good) 60%, transparent); }
+  #result .sus.v-disagree { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--critical) 60%, transparent); }
+  #result .sus-top h4 { font-size: 18px; }
+  .strength { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .strength.strong { color: var(--good); }
+  #result .sus-why { margin: 6px 0 10px; font-size: 15px; color: var(--text-2); }
+  #result .sus-top .seg.verdict button { border: 0; border-radius: 99px; background: var(--surface-3); color: var(--text-2); padding: 6px 14px; font-size: 13.5px; box-shadow: none; }
+  #result .sus-top .seg.verdict button:hover { color: var(--text); }
+  #result .sus-top .seg.verdict button[data-sv="agree"][aria-pressed="true"] { background: var(--good); color: #fff; }
+  #result .sus-top .seg.verdict button[data-sv="disagree"][aria-pressed="true"] { background: var(--critical); color: #fff; }
+  .nf-list { margin-top: 8px; border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+  .nf { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); }
+  .nf:first-child { border-top: 0; }
+  .nf-name { font-size: 15.5px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+  .nf-note { font-size: 14px; color: var(--muted); }
+  .nf-quote { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  /* a narrow window: a detail's parts stack under its name, each with its label, and the two marks stay at the right */
+  @media (max-width: 720px) {
+    .named { grid-template-columns: 1fr; }
+    #result .review-main > .card { padding: 18px 16px; }
+    #result .tr.th { display: none; }
+    #result .tr { display: flex; flex-wrap: wrap; position: relative; gap: 2px 16px; padding: 10px 12px 10px 44px; align-items: center; }
+    #result .it .seq { position: absolute; left: 12px; top: 16px; }
+    #result .it .c.first { order: 0; flex: 1 1 calc(100% - 110px); font-size: 16px; }
+    #result .it .seg.verdict { order: 1; flex: none; }
+    #result .it .c:not(.first) { order: 2; }
+    #result .it .seg.verdict button { flex: none; width: 36px; height: 36px; opacity: 1; }
+    #result .it .more { padding-left: 46px; }
+    #result .sus-top .seg.verdict { flex: none; } #result .sus-top .seg.verdict button { flex: none; }
+    .nf { grid-template-columns: minmax(0, 1fr) auto; } .nf-note { grid-column: 1; }
+    .nf .add-link { grid-column: 2; grid-row: 1 / span 2; }
+  }
   /* ---------- About Orion: the "Powered by Orion" footer button and the About panel it opens.
      Required in every Orion app (ORION-DESIGN.md §2a). The panel is always Night, whatever the app's mode. */
   footer.orion-foot { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding: 36px 0 8px; text-align: center; }
@@ -905,7 +991,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.1.0", build: "525d17cd35d9" };
+const APP = { version: "1.2.0", build: "46c5242849d4" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2850,14 +2936,15 @@ function itemCard(e, i, m, cols) {
   return `<article class="it ${v ? "v-" + v : ""}" tabindex="-1" data-key="${esc(e.key)}">
     <div class="tr"><span class="seq">${i + 1}</span>${cols.map(cell).join("")}
       <span class="seg verdict" role="group" aria-label="Is this detail right?">
-        <button type="button" data-v="correct" title="Key 1" aria-pressed="${v === "correct"}">✓ Right</button>
-        <button type="button" data-v="wrong" title="Key 2" aria-pressed="${v === "wrong"}">✗ Wrong</button>
+        <button type="button" data-v="correct" title="Right (key 1)" aria-label="Right" aria-pressed="${v === "correct"}">✓</button>
+        <button type="button" data-v="wrong" title="Wrong (key 2)" aria-label="Wrong" aria-pressed="${v === "wrong"}">✕</button>
       </span></div>
     <div class="more">${e.quote ? `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}">${esc(e.quote)}</button>` : ""}
     ${FROM_TEXT[e.from] || !e.quote ? `<span class="quote-hint sub">${FROM_TEXT[e.from] || "HIDE gave no words from the document for this one."}</span>` : ""}
     <div class="fix" ${v === "wrong" ? "" : "hidden"}>${v === "wrong" ? fixForm(e, m) : ""}</div></div>
   </article>`;
 }
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const KIND_WORD = { medication: "Medication", lab: "Lab", vital: "Vital", imaging: "Imaging", procedure: "Procedure", device: "Device", symptom: "Symptom", exam: "Exam", history: "History", other: "Other" };
 function susFix(m) {
   return `<label class="tick"><input type="checkbox" data-sus-stated ${m?.stated ? "checked" : ""}><span>The document already states this as a diagnosis</span></label>
@@ -2866,14 +2953,13 @@ function susFix(m) {
 function susCard(u, i, m) {
   const v = m?.verdict || "";
   return `<article class="sus ${v ? "v-" + v : ""}" data-sus="${i}">
-    <div class="sus-top"><span class="seq">S${i + 1}</span>
-      <h4>${esc(u.condition)} <span class="pill ${u.strength === "strong" ? "good" : ""}" title="${u.strength === "strong" ? "Two or more pieces of evidence of different kinds" : "One kind of evidence"}">${u.strength === "strong" ? "Strong evidence" : "Moderate evidence"}</span></h4>
+    <div class="sus-top">
+      <h4>${esc(cap(u.condition))} <span class="strength ${u.strength === "strong" ? "strong" : ""}" title="${u.strength === "strong" ? "Two or more pieces of evidence of different kinds" : "One kind of evidence"}">${u.strength === "strong" ? "Strong evidence" : "Moderate evidence"}</span></h4>
       <span class="seg verdict" role="group" aria-label="Is this suspect reasonable?">
-        <button type="button" data-sv="agree" aria-pressed="${v === "agree"}">✓ Reasonable</button>
-        <button type="button" data-sv="disagree" aria-pressed="${v === "disagree"}">✗ Not reasonable</button>
+        <button type="button" data-sv="agree" aria-pressed="${v === "agree"}">Reasonable</button>
+        <button type="button" data-sv="disagree" aria-pressed="${v === "disagree"}">Not reasonable</button>
       </span></div>
-    ${u.why ? `<p class="sus-why"><b>Why:</b> ${esc(u.why)}</p>` : ""}
-    <div class="sus-ev-label">The evidence, in the document's words (click to see it there)</div>
+    ${u.why ? `<p class="sus-why">${esc(u.why)}</p>` : ""}
     ${u.evidence.map((e) => `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}"><span class="kind">${esc(KIND_WORD[e.kind] || "Other")}</span><span>${esc(e.quote)}</span></button>`).join("")}
     <div class="sus-fix" ${v === "disagree" ? "" : "hidden"}>${v === "disagree" ? susFix(m) : ""}</div>
   </article>`;
@@ -2881,17 +2967,20 @@ function susCard(u, i, m) {
 /** The section of suspected conditions: HIDE's, the ones the reviewer added, and the form to add one. */
 function suspectSection(x) {
   const res = x.result, rv = x.review, list = suspectsOf(res);
-  if (!Array.isArray(res.suspects)) return `<section class="grp" data-g="suspects"><div class="grp-head"><h3>Suspected conditions</h3></div>
-    <div class="callout">This document was read before HIDE listed suspected conditions. <button class="btn sm" type="button" data-reread style="margin-left:8px">Read it again</button></div></section>`;
+  if (!Array.isArray(res.suspects)) return `<section class="grp" data-g="suspects"><div class="grp-head"><h3>Conditions</h3></div>
+    <div class="callout">This document was read before HIDE listed conditions. <button class="btn sm" type="button" data-reread style="margin-left:8px">Read it again</button></div></section>`;
   const added = rv.missedSuspects.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.why ? `<br><span class="sub">${esc(m.why)}</span>` : ""}</span>
     <button class="btn sm" type="button" data-unsus="${i}">Remove</button></li>`).join("");
+  const named = statedOf(res);
   return `<section class="grp" data-g="suspects">
-    <div class="grp-head"><h3>Suspected conditions <span class="count">${list.length}</span></h3><button class="btn sm" type="button" data-sus-add>+ Add one HIDE should have suspected</button></div>
-    <p class="sub sus-intro">Conditions the document's facts point to, but that it doesn't state as a diagnosis. They are questions for the provider, never diagnoses. Is each one reasonable to ask about?</p>
-    ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking for suspected conditions in this document, so some may be missing.</div>' : ""}
-    ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<div class="callout">HIDE suspects nothing in this document. If you would, add it.</div>'}
-    ${statedOf(res).length ? `<p class="sub stated-line"><b>Not suspects, because the document names them itself:</b> ${statedOf(res).map((c) => c.quote ? `<button type="button" class="q-chip quote-chip" data-q="${esc(c.quote)}" title="Show where the document names it">${esc(c.condition)}</button>` : `<span class="q-chip">${esc(c.condition)}</span>`).join(" ")}<br>If one of these is not really stated in the document, add it above as one HIDE should have suspected.</p>` : ""}
-    ${res.suspects_left_out ? `<p class="sub" style="margin:8px 0 0">HIDE left out ${res.suspects_left_out} more: another wording of a condition the document names, or the evidence wasn't found in the document.</p>` : ""}
+    <div class="grp-head"><h3>Conditions</h3><button class="add-link" type="button" data-sus-add>+ Add a suspect HIDE missed</button></div>
+    ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking at the conditions in this document, so some may be missing.</div>' : ""}
+    <h4 class="sub-head">Named in the document <span>${named.length}</span></h4>
+    ${named.length ? `<div class="named-list">${named.map((c) => `<button type="button" class="named quote-chip" data-q="${esc(c.quote || c.condition)}" title="Show where the document names it"><b>${esc(cap(c.condition))}</b><span>${c.quote ? "“" + esc(c.quote) + "”" : ""}</span></button>`).join("")}</div>`
+      : '<p class="sub quiet-line">HIDE found no condition that this document names.</p>'}
+    <h4 class="sub-head">Suspected: not named, but the facts point to them <span>${list.length}</span></h4>
+    ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
+    ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a named condition, or evidence that isn't in the document.</p>` : ""}
     ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
     <div class="miss-form" id="sus-form" hidden></div>
   </section>`;
@@ -2938,7 +3027,7 @@ function jumpBar() {
   if (!x || !nav) return;
   const list = entries(x.result), marks = x.review.marks;
   const sus = suspectsOf(x.result), sm = x.review.suspects || {}, sdone = sus.filter((_, i) => sm[i]).length;
-  nav.innerHTML = (Array.isArray(x.result.suspects) ? `<button type="button" data-jump="suspects" class="${sus.some((_, i) => sm[i]?.verdict === "disagree") ? "has-bad" : sus.length && sdone === sus.length ? "all-done" : ""}">Suspected conditions <span class="count">${sdone}/${sus.length}</span></button>` : "") + GROUPS.map(([g, title]) => {
+  nav.innerHTML = (Array.isArray(x.result.suspects) ? `<button type="button" data-jump="suspects" class="${sus.some((_, i) => sm[i]?.verdict === "disagree") ? "has-bad" : sus.length && sdone === sus.length ? "all-done" : ""}">Conditions <span class="count">${sdone}/${sus.length}</span></button>` : "") + GROUPS.map(([g, title]) => {
     const items = list.filter((e) => e.g === g);
     if (!items.length) return "";
     const done = items.filter((e) => marks[e.key]).length, bad = items.some((e) => marks[e.key]?.verdict === "wrong");
@@ -2956,6 +3045,14 @@ function missForm(g) {
 const missedRow = (m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(inWords(m.g, m.v))}</b>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span>
   <button class="btn sm" type="button" data-unmiss="${i}">Remove</button></li>`;
 
+/** What HIDE's model listed but the document's words don't bear out: [{ g, name, quote }]. Shown as not found, never as details. */
+const leftOf = (res) => (Array.isArray(res?.left_out_details) ? res.left_out_details : []).filter((l) => l && GROUP[l.kind] && !NAMED[l.kind])
+  .map((l) => ({ g: l.kind, name: String(l.name || ""), quote: String(l.quote || "") }));
+const notFoundRow = (l) => `<div class="nf" title="HIDE's model listed this, but the words it gave for it aren't in the document, so its values are left out.">
+    <span class="nf-name">${esc(l.name || "(unnamed)")}</span><span class="nf-note">Not found in the document</span>
+    <button class="add-link" type="button" data-add-missed="${l.g}" data-prefill="${esc(l.name)}">It's there: add it</button>
+    ${l.quote ? `<span class="nf-quote">HIDE's words for it: “${esc(l.quote)}”</span>` : ""}</div>`;
+
 let active = 0;
 function renderResult() {
   const box = $("#result"), x = cur();
@@ -2968,19 +3065,21 @@ function renderResult() {
   rv.suspects ||= {}; rv.missedSuspects ||= [];  // checks saved before suspects existed
   const warns = [
     res.complete === false ? "HIDE couldn't read part of this document to the end, so some details may be missing. Please look for missed details with extra care." : "",
-    res.left_out_unquoted ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. If one belongs here, add it as missed.` : "",
+    res.left_out_unquoted && !Array.isArray(res.left_out_details) ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. If one belongs here, add it as missed.` : "",
     x.ocrCut ? `${x.ocrCut} page${x.ocrCut === 1 ? " was" : "s were"} cut short when the scan was read, so the text may be missing lines. Check against the original.` : "",
   ].filter(Boolean);
   let n = 0;
-  const filled = [], empty = [];
+  const filled = [], empty = [], left = leftOf(res);
   for (const [g, title] of GROUPS) {
     const items = list.filter((e) => e.g === g), missed = rv.missed.map((m, i) => [m, i]).filter(([m]) => m.g === g);
-    if (!items.length && !missed.length) { empty.push([g, title]); continue; }
+    const lost = left.filter((l) => l.g === g);
+    if (!items.length && !missed.length && !lost.length) { empty.push([g, title]); continue; }
     filled.push(`<section class="grp" data-g="${g}">
-      <div class="grp-head"><h3>${esc(title)} <span class="count">${items.length}</span></h3><button class="btn sm" type="button" data-add-missed="${g}">+ Add one that was missed</button></div>
+      <div class="grp-head"><h3>${esc(title)} <span class="count">${items.length}</span></h3><button class="add-link" type="button" data-add-missed="${g}">+ Add one HIDE missed</button></div>
       ${items.length ? (() => { const cols = usedCols(g, items); return `<div class="tbl" style="--cols: ${gridOf(g, cols)}">
         <div class="tr th"><span>#</span>${cols.map(([, label]) => `<span>${esc(label)}</span>`).join("")}<span></span></div>
         ${items.map((e) => itemCard(e, n++, rv.marks[e.key], cols)).join("")}</div>`; })() : ""}
+      ${lost.length ? `<div class="nf-list">${lost.map(notFoundRow).join("")}</div>` : ""}
       ${missed.length ? `<ul class="item-list missed-list">${missed.map(([m, i]) => missedRow(m, i)).join("")}</ul>` : ""}
       <div class="miss-form" data-miss-form="${g}" hidden></div>
     </section>`);
@@ -2996,19 +3095,18 @@ function renderResult() {
     </aside>
     <div class="review-main">
     <div class="card">
-      <div class="card-head"><h2>What HIDE found</h2>
-        <span class="sub">${x.state === "done" ? "This document is finished. You can still change your checks; they are saved as you go."
-          : "Is each detail exactly as the document says? Mark each one. A detail you don't mark counts as not checked."}</span>
-        <span class="right"><span class="pill">${num(list.length)} detail${list.length === 1 ? "" : "s"}</span>${Array.isArray(res.suspects) ? ` <span class="pill">${suspectsOf(res).length} suspected</span>` : ""}</span></div>
+      <header class="doc-head">${summaryLine(res) || "<h2>What HIDE found</h2>"}
+        <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go."
+          : "Mark each detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p></header>
       ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="callout warn">${esc(w)}</div>`).join("")}</div>` : ""}
-      ${summaryLine(res)}
-      ${list.length ? '<p class="section-hint">Click a detail to see the words it came from, marked in the document. <span class="kbd-hint">Keys: 1 Right · 2 Wrong · J and K move to the next or previous detail · Enter finishes the document.</span></p><nav class="jump" aria-label="Jump to a kind of detail"></nav>' : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div><nav class="jump" aria-label="Jump to a kind of detail"></nav>'}
+      ${list.length ? "" : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}<nav class="jump" aria-label="Jump to a kind of detail"></nav>
       ${suspectSection(x)}
       ${filled.join("")}
       ${empty.length ? `<div class="none-row"><span class="sub">HIDE found nothing for these. If the document has one, add it:</span>
         ${empty.map(([g, title]) => `<button class="q-chip" type="button" data-add-missed="${g}">+ ${esc(title)}</button>`).join("")}
         ${empty.map(([g]) => `<div class="miss-form" data-miss-form="${g}" style="flex:1 1 100%" hidden></div>`).join("")}</div>` : ""}
       <label class="field" style="margin-top:22px">Any comment on this document? (optional)<input type="text" id="comment" aria-label="Comment on this document"></label>
+      <details class="fold"><summary>Keyboard shortcuts</summary><p class="sub">1: right · 2: wrong · J and K: the next or previous detail · Enter: finish the document.</p></details>
       <details class="fold"><summary>Technical</summary><p class="sub">HIDE's full answer, for Triman.</p><pre class="json">${esc(JSON.stringify(res, null, 2))}</pre></details>
     </div>
     </div></div>`;
@@ -3085,7 +3183,8 @@ $("#result").addEventListener("click", (e) => {
     $$("#result .miss-form").forEach((f) => { if (f !== form) { f.hidden = true; f.innerHTML = ""; } });
     form.hidden = !form.hidden;
     form.innerHTML = form.hidden ? "" : missForm(g);
-    if (!form.hidden) { $("input[data-miss], select[data-miss]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    if (!form.hidden && add.dataset.prefill) { const first = $("input[data-miss]", form); if (first) first.value = add.dataset.prefill; }
+    if (!form.hidden) { $(add.dataset.prefill ? "input[data-miss]:placeholder-shown, input[data-miss]" : "input[data-miss], select[data-miss]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     return;
   }
   if (e.target.closest("[data-miss-cancel]")) { const f = e.target.closest(".miss-form"); f.hidden = true; f.innerHTML = ""; return; }
