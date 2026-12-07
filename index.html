@@ -692,7 +692,8 @@
   #result .it .c.first { font-weight: 600; }
   #result .it .c.val { font-size: 16px; font-weight: 600; }
   #result .it .seg.verdict { gap: 8px; }
-  #result .it .seg.verdict button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--text-2);
+  #result .it .seg.verdict button svg { display: block; }
+  #result .it .seg.verdict button { width: 32px; height: 32px; min-height: 0; padding: 0; line-height: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--text-2);
     font-size: 15px; font-weight: 600; opacity: .6; box-shadow: none; transition: opacity .15s, background-color .15s, color .15s; }
   #result .it:hover .seg.verdict button, #result .it.active .seg.verdict button, #result .it .seg.verdict button[aria-pressed="true"], #result .it .seg.verdict button:focus-visible { opacity: 1; }
   #result .it .seg.verdict button[data-v="correct"]:hover { background: var(--good-wash); color: var(--good); }
@@ -995,7 +996,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.2.0", build: "b77f96a28cbb" };
+const APP = { version: "1.2.0", build: "7d8389c96159" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2933,6 +2934,9 @@ const usedCols = (g, items) => GROUP[g][3].filter(([c], k) => !k || items.some((
 const WIDE = new Set(["findings", "impression", "detail", "condition", "reaction", "organization"]), NARROW = new Set(["unit", "flag"]);
 const gridOf = (g, cols) => `30px ${cols.map(([c], k) => (c === "date" ? "minmax(96px, 0.8fr)" : `minmax(0, ${!k ? 1.6 : WIDE.has(c) || c === "value" && (NAMED[g] || g === "visit") ? 2.4 : NARROW.has(c) ? 0.6 : 1}fr)`)).join(" ")} max-content`;
 const VALUE_COL = { vitals: "value", labs: "value", medications: "dose", patient: "value", encounter: "value", visit: "value" };  // the part where one wrong digit matters most
+// drawn, not typed: a typed check or cross sits where its font puts it, never in the middle of a round button
+const ICON_RIGHT = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const ICON_WRONG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 function itemCard(e, i, m, cols) {
   const v = m?.verdict || "";
   const cell = ([c, label], k) => { const val = e.v[c] || "";
@@ -2940,8 +2944,8 @@ function itemCard(e, i, m, cols) {
   return `<article class="it ${v ? "v-" + v : ""}" tabindex="-1" data-key="${esc(e.key)}">
     <div class="tr"><span class="seq">${i + 1}</span>${cols.map(cell).join("")}
       <span class="seg verdict" role="group" aria-label="Is this detail right?">
-        <button type="button" data-v="correct" title="Right (key 1)" aria-label="Right" aria-pressed="${v === "correct"}">✓</button>
-        <button type="button" data-v="wrong" title="Wrong (key 2)" aria-label="Wrong" aria-pressed="${v === "wrong"}">✕</button>
+        <button type="button" data-v="correct" title="Right (key 1)" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
+        <button type="button" data-v="wrong" title="Wrong (key 2)" aria-label="Wrong" aria-pressed="${v === "wrong"}">${ICON_WRONG}</button>
       </span></div>
     <div class="more">${e.quote ? `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}">${esc(e.quote)}</button>` : ""}
     ${FROM_TEXT[e.from] || !e.quote ? `<span class="quote-hint sub">${FROM_TEXT[e.from] || "HIDE gave no words from the document for this one."}</span>` : ""}
