@@ -622,6 +622,25 @@
     .it .seg.verdict { flex: 1 1 100%; } .it .seg.verdict button { flex: 1; }
     .it .more { padding-left: 12px; }
   }
+  /* suspected conditions: one card each, with why and the evidence it rests on */
+  .sus-list { display: grid; gap: 10px; }
+  .sus { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 12px 14px; }
+  .sus.v-agree { box-shadow: inset 3px 0 0 var(--good); }
+  .sus.v-disagree { box-shadow: inset 3px 0 0 var(--critical); background: color-mix(in srgb, var(--critical) 6%, var(--surface)); }
+  .sus-top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .sus-top .seq { margin: 0; width: 30px; }
+  .sus-top h4 { margin: 0; font-size: 17.5px; flex: 1 1 200px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .sus-top .seg.verdict { flex-wrap: nowrap; gap: 6px; }
+  .sus-top .seg.verdict button { padding: 5px 11px; font-size: 13px; }
+  .sus-why { margin: 8px 0 6px; font-size: 15.5px; line-height: 1.5; }
+  .sus-ev-label { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--text-2); margin: 8px 0 4px; }
+  .sus button.quote { width: 100%; margin: 4px 0 0; display: flex; gap: 10px; align-items: baseline; text-align: left; }
+  .sus button.quote .kind { flex: none; font: 600 11.5px var(--body); letter-spacing: .03em; text-transform: uppercase; color: var(--accent); min-width: 84px; }
+  .sus-fix { margin-top: 10px; display: grid; gap: 8px; }
+  .sus-intro { margin: 0 0 10px; }
+  .stated-line { margin: 10px 0 0; line-height: 2; }
+  .stated-line .q-chip { margin: 0 2px; }
+  @media (max-width: 720px) { .sus-top .seg.verdict { flex: 1 1 100%; } .sus-top .seg.verdict button { flex: 1; } .sus button.quote { flex-direction: column; gap: 2px; } }
   .fix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 12px; }
   .fix-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; color: var(--text-2); min-width: 0; }
   .fix-grid input.changed { border-color: var(--warning); box-shadow: 0 0 0 1px var(--warning); }
@@ -795,6 +814,7 @@
           <dt>Accuracy</dt><dd>Of the details you checked, how many were exactly right. A detail with a wrong value, or one that shouldn't be listed, counts as wrong. Details you didn't check are left out.</dd>
           <dt>Completeness</dt><dd>Of the details the documents had (the ones HIDE listed that belong there, plus the ones you added), how many HIDE listed.</dd>
           <dt>Documents fully right</dt><dd>Documents where you checked every detail, changed nothing and added nothing.</dd>
+          <dt>Suspects reasonable</dt><dd>Of the suspected conditions you checked, how many were reasonable to ask the provider about. A suspect the document already states as a diagnosis, or whose evidence doesn't point to it, counts as not reasonable.</dd>
           <dt>Details checked</dt><dd>How many of HIDE's details you marked. A detail you leave unmarked counts as not checked, never as right.</dd>
         </dl>
       </details>
@@ -885,7 +905,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.0.0", build: "55061380c414" };
+const APP = { version: "1.1.0", build: "525d17cd35d9" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1719,7 +1739,7 @@ async function extractItem(item) {
   } finally { clearTimeout(limit); item.abort = null; }
 }
 
-const newReview = () => ({ marks: {}, missed: [], comment: "" });
+const newReview = () => ({ marks: {}, missed: [], suspects: {}, missedSuspects: [], comment: "" });
 function openItem(item, go = true) {
   if (!item?.result) return;
   item.review ||= newReview();
@@ -1947,7 +1967,7 @@ function drawDocs() {
   const donePill = (x) => {
     const t = tally(x), bad = t.wrongValue + t.extra;
     return t.exact ? '<span class="pill good">✓ Finished: all right</span>'
-      : `<span class="pill ${bad || t.missed ? "bad" : ""}">✓ Finished: ${[bad ? `${bad} wrong` : "", t.missed ? `${t.missed} added` : "", t.items - t.checked ? `${t.items - t.checked} not checked` : ""].filter(Boolean).join(" · ") || "checked"}</span>`;
+      : `<span class="pill ${bad || t.missed || t.susDisagree || t.susMissed ? "bad" : ""}">✓ Finished: ${[bad ? `${bad} wrong` : "", t.missed ? `${t.missed} added` : "", t.susDisagree ? `${t.susDisagree} suspect${t.susDisagree === 1 ? "" : "s"} not reasonable` : "", t.susMissed ? `${t.susMissed} suspect${t.susMissed === 1 ? "" : "s"} added` : "", t.items - t.checked + t.sus - t.susChecked ? `${t.items - t.checked + t.sus - t.susChecked} not checked` : ""].filter(Boolean).join(" · ") || "checked"}</span>`;
   };
   const pillOf = (x) => x.state === "done" ? donePill(x) : x.state !== "scan" || !x.auto ? pill[x.state]
     : x.failed ? `<span class="pill warn">Couldn't be read</span>` : `<span class="pill">${paused ? "Paused" : "Waiting to be read"}</span>`;
@@ -2271,7 +2291,15 @@ const fixWords = (e, m) => Object.entries(m?.fix || {}).map(([c, to]) => `${(GRO
 /** Counts for one document. A detail that isn't marked is not checked, and never counts as right. */
 function tally(x) {
   const zero = () => ({ items: 0, checked: 0, right: 0, wrongValue: 0, extra: 0, missed: 0 });
-  const t = { ...zero(), by: {} }, by = (g) => (t.by[g] ||= zero());
+  const t = { ...zero(), by: {}, sus: 0, susChecked: 0, susAgree: 0, susStated: 0, susDisagree: 0, susMissed: (x.review?.missedSuspects || []).length };
+  const by = (g) => (t.by[g] ||= zero());
+  suspectsOf(x.result).forEach((_, i) => {
+    const m = x.review?.suspects?.[i];
+    t.sus++;
+    if (!m) return;
+    t.susChecked++;
+    if (m.verdict === "agree") t.susAgree++; else { t.susDisagree++; if (m.stated) t.susStated++; }
+  });
   const marks = x.review?.marks || {};
   for (const e of entries(x.result)) {
     const m = marks[e.key], b = by(e.g);
@@ -2281,23 +2309,35 @@ function tally(x) {
     t.checked++; b.checked++; t[k]++; b[k]++;
   }
   for (const m of x.review?.missed || []) { t.missed++; by(m.g).missed++; }
-  t.exact = t.checked === t.items && !t.wrongValue && !t.extra && !t.missed;
+  t.exact = t.checked === t.items && !t.wrongValue && !t.extra && !t.missed && t.susChecked === t.sus && !t.susDisagree && !t.susMissed;
   return t;
 }
+/** HIDE's suspected conditions for a document: [{ condition, strength, why, evidence: [{ quote, kind }] }]. */
+function suspectsOf(res) {
+  return (Array.isArray(res?.suspects) ? res.suspects : []).filter((u) => u && typeof u === "object" && typeof u.condition === "string")
+    .map((u) => ({ condition: u.condition, strength: u.strength === "strong" ? "strong" : "moderate", why: String(u.why || ""),
+      evidence: (Array.isArray(u.evidence) ? u.evidence : []).filter((e) => e && typeof e.quote === "string").map((e) => ({ quote: e.quote, kind: String(e.kind || "other") })) }));
+}
+/** The conditions the document names itself, as HIDE saw them: [{ condition, quote }]. Never suspects. */
+const statedOf = (res) => (Array.isArray(res?.stated_conditions) ? res.stated_conditions : []).filter((c) => c && typeof c.condition === "string")
+  .map((c) => ({ condition: c.condition, quote: typeof c.quote === "string" ? c.quote : "" }));
+const SUS_CHECK = (m) => (!m ? "Not checked" : m.verdict === "agree" ? "Reasonable" : m.stated ? "Already stated in the document" : "Not reasonable");
+const SUS_KEYS = ["sus", "susChecked", "susAgree", "susStated", "susDisagree", "susMissed"];
 const KEYS = ["items", "checked", "right", "wrongValue", "extra", "missed"];
 const rates = (s) => {
   s.accuracy = ratio(s.right, s.checked);
   // the details the documents had: the ones HIDE listed that belong there (right, or with a wrong value) and the ones added
   s.completeness = ratio(s.right + s.wrongValue, s.right + s.wrongValue + s.missed);
   s.checkedRate = ratio(s.checked, s.items);
+  if ("sus" in s) s.susRate = ratio(s.susAgree, s.susChecked);
   return s;
 };
 function totals(list) {
   const s = { docs: list.length, exact: 0, by: {}, ms: [] };
-  for (const k of KEYS) s[k] = 0;
+  for (const k of [...KEYS, ...SUS_KEYS]) s[k] = 0;
   for (const x of list) {
     const t = tally(x);
-    for (const k of KEYS) s[k] += t[k];
+    for (const k of [...KEYS, ...SUS_KEYS]) s[k] += t[k];
     for (const [g, b] of Object.entries(t.by)) { const o = (s.by[g] ||= Object.fromEntries(KEYS.map((k) => [k, 0]))); for (const k of KEYS) o[k] += b[k]; }
     if (t.exact) s.exact++;
     if (x.ms) s.ms.push(x.ms);
@@ -2346,9 +2386,18 @@ async function exportXlsx() {
     }
     for (const m of rv?.missed || []) rows.push([name, patient, GROUP[m.g][1], ...spread(m.g, m.v), "Reviewer", "Added (missed by HIDE)", "", m.where || ""]);
   }
+  const susRows = [];
+  for (const x of docs) {
+    if (!x.result) continue;
+    const name = docName(x), patient = val(x, "patient", "name"), done = x.state === "done";
+    suspectsOf(x.result).forEach((u, k) => { const m = x.review?.suspects?.[k];
+      susRows.push([name, patient, u.condition, u.strength === "strong" ? "Strong" : "Moderate", u.why, u.evidence.map((e) => `${KIND_WORD[e.kind] || "Other"}: ${e.quote}`).join("\n"), "HIDE",
+        m ? SUS_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.note || ""]); });
+    for (const m of x.review?.missedSuspects || []) susRows.push([name, patient, m.condition, "", "", m.why || "", "Reviewer", "Added (missed by HIDE)", ""]);
+  }
   const s = totals(finished());
   const kindRows = GROUPS.filter(([g]) => s.by[g]).map(([g, title]) => { const b = s.by[g]; return [title, b.items, b.checked, b.right, b.wrongValue, b.extra, b.missed, b.accuracy == null ? "" : pct(b.accuracy), b.completeness == null ? "" : pct(b.completeness)]; });
-  const MARK = { Right: "good", "Wrong value": "bad", "Shouldn't be listed": "bad", "Not checked": "warn", "Not reviewed yet": "warn", "Added (missed by HIDE)": "warn",
+  const MARK = { Reasonable: "good", "Not reasonable": "bad", "Already stated in the document": "bad", Right: "good", "Wrong value": "bad", "Shouldn't be listed": "bad", "Not checked": "warn", "Not reviewed yet": "warn", "Added (missed by HIDE)": "warn",
     Reviewed: "good", "Ready to review": "warn", "Part couldn't be read": "warn" };
   const markBy = (...cols) => (r, j) => (cols.includes(j) ? MARK[r[j]] || (/^Problem/.test(r[j]) ? "bad" : null) : null);
   const D = { h: "Document", w: 40, rep: true, keep: true };
@@ -2359,10 +2408,13 @@ async function exportXlsx() {
       ["Still being read", docs.filter((x) => !x.result && !isProblem(x)).length], ["Problems (couldn't be read)", docs.filter(isProblem).length], ["", ""],
       ["Reviewed documents"], ["Accuracy (of the details checked)", s.accuracy ?? "–", s.accuracy != null ? "percent" : ""], ["Completeness", s.completeness ?? "–", s.completeness != null ? "percent" : ""],
       ["Details checked", `${s.checked} of ${s.items}`], ["Right", s.right], ["Wrong value", s.wrongValue], ["Shouldn't be listed", s.extra], ["Added by the reviewer (missed by HIDE)", s.missed],
+      ["Suspected conditions listed", s.sus], ["Suspects checked", s.susChecked], ["Reasonable", s.susAgree], ["Already stated in the document", s.susStated],
+      ["Not reasonable", s.susDisagree - s.susStated], ["Suspects added by the reviewer (missed by HIDE)", s.susMissed],
       ["Documents fully right", `${s.exact} of ${s.docs}`], ["", ""],
       ["The tabs"],
       ["Documents", "One row per document: the patient and the visit as HIDE read them, its status and its counts."],
       ["Medical details", "One row per detail: what HIDE found, the reviewer's check, and what the reviewer corrected. Details the reviewer added have rows too."],
+      ["Suspected conditions", "One row per condition HIDE suspected: why, the document's words it rests on, and the reviewer's check. Conditions the reviewer added have rows too."],
       ["By kind of detail", "The reviewed documents' counts and scores for each kind: labs, medications, vitals and the rest."], ["", ""],
       ["Reading the tables"],
       ["Check", "Right: as in the document. Wrong value: the reviewer corrected a part, shown under Corrected. Shouldn't be listed: the document doesn't say it. Not checked: left unmarked, never counted as right."],
@@ -2379,6 +2431,9 @@ async function exportXlsx() {
     { name: "Medical details", rows, group: (r) => r[0], mark: markBy(11),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "Item", w: 30, keep: true }, { h: "Value", w: 22, keep: true }, { h: "Unit", w: 10 }, { h: "Flag or status", w: 14 }, { h: "Normal range", w: 16 }, { h: "Date", w: 13 },
         { h: "More", w: 44, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true }, { h: "Corrected", w: 40, kind: "long" }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+    { name: "Suspected conditions", rows: susRows, group: (r) => r[0], mark: markBy(7),
+      cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Suspected condition", w: 30, keep: true }, { h: "Evidence strength", w: 11, keep: true }, { h: "Why", w: 50, kind: "long", keep: true },
+        { h: "The document's words", w: 60, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 26, keep: true }, { h: "Reviewer's note", w: 40, kind: "long" }] },
     { name: "By kind of detail", rows: kindRows, group: (r, i) => i,
       cols: [{ h: "Kind", w: 30, keep: true }, { h: "Details found", w: 10, kind: "num", keep: true }, { h: "Checked", w: 10, kind: "num", keep: true }, { h: "Right", w: 8, kind: "num", keep: true }, { h: "Wrong value", w: 9, kind: "num", keep: true },
         { h: "Shouldn't be listed", w: 11, kind: "num", keep: true }, { h: "Added by the reviewer", w: 11, kind: "num", keep: true }, { h: "Accuracy", w: 10, keep: true }, { h: "Completeness", w: 13, keep: true }] },
@@ -2395,7 +2450,9 @@ function reportData(list) {
   return {
     report: "HIDE manual test", app: APP, tester: settings.name || "", created: new Date().toISOString(),
     metrics: { documents: s.docs, details_found: s.items, checked: s.checked, right: s.right, wrong_value: s.wrongValue, should_not_be_listed: s.extra, missed: s.missed,
-      accuracy: s.accuracy, completeness: s.completeness, documents_fully_right: s.exact, median_seconds: s.medianMs && s.medianMs / 1000 },
+      accuracy: s.accuracy, completeness: s.completeness, documents_fully_right: s.exact, median_seconds: s.medianMs && s.medianMs / 1000,
+      suspects: s.sus, suspects_checked: s.susChecked, suspects_reasonable: s.susAgree, suspects_already_stated: s.susStated,
+      suspects_not_reasonable: s.susDisagree - s.susStated, suspects_missed: s.susMissed, suspects_reasonable_rate: s.susRate },
     by_kind: Object.fromEntries(GROUPS.filter(([g]) => s.by[g]).map(([g]) => [g, s.by[g]])),
     documents: list.map((x, i) => ({
       document: i + 1, name: docName(x), checked: x.review?.at ? new Date(x.review.at).toISOString() : null, model: x.model, server: x.server, seconds: (x.ms || 0) / 1000,
@@ -2404,6 +2461,10 @@ function reportData(list) {
       details: entries(x.result).map((e) => { const m = x.review?.marks?.[e.key]; return { key: e.key, kind: e.g, ...e.v, quote: e.quote,
         check: !m ? "not checked" : m.verdict === "correct" ? "right" : m.extra ? "should not be listed" : "wrong value", corrected: m && m.verdict !== "correct" && !m.extra ? m.fix || {} : undefined, note: m?.note || undefined }; }),
       missed: (x.review?.missed || []).map((m) => ({ kind: m.g, ...m.v, where: m.where || "" })),
+      suspects_complete: x.result.suspects_complete !== false, suspects_left_out: x.result.suspects_left_out || 0,
+      suspects: suspectsOf(x.result).map((u, k) => { const m = x.review?.suspects?.[k]; return { ...u, check: SUS_CHECK(m).toLowerCase(), note: m?.note || undefined }; }),
+      suspects_missed: (x.review?.missedSuspects || []).map((m) => ({ condition: m.condition, why: m.why || "" })),
+      stated_conditions: statedOf(x.result),
     })),
   };
 }
@@ -2419,6 +2480,10 @@ function reportMarkdown(list) {
     `| Shouldn't be listed | ${s.extra} | the document doesn't say it |`,
     `| Missed | ${s.missed} | added by the tester |`,
     `| Details checked | ${s.checked} of ${s.items} | details left unmarked count as not checked, and are left out of accuracy |`,
+    `| Suspects reasonable | ${pct(s.susRate)} | ${s.susAgree} of the ${s.susChecked} suspected conditions checked were reasonable to ask about (${s.sus} listed) |`,
+    `| Suspects already stated | ${s.susStated} | the document states the diagnosis, so it isn't a suspect |`,
+    `| Suspects not reasonable | ${s.susDisagree - s.susStated} | the evidence doesn't point to the condition |`,
+    `| Suspects missed | ${s.susMissed} | added by the tester |`,
     `| Documents fully right | ${pct(s.exactRate)} | ${s.exact} of ${s.docs} documents needed no change |`,
     `| Time per document | ${fmtSec(s.medianMs)} median | |`, "");
   out.push(`## By kind of detail`, "", `| Kind | Found | Checked | Right | Wrong value | Shouldn't be listed | Missed | Accuracy | Completeness |`, `|---|---|---|---|---|---|---|---|---|`);
@@ -2447,6 +2512,21 @@ function reportMarkdown(list) {
     out.push(`| Document | Kind | The detail | Where the document says it |`, `|---|---|---|---|`);
     missed.forEach(({ n, m }) => out.push(`| ${n} | ${GROUP[m.g][1]} | ${mdCell(inWords(m.g, m.v))} | ${mdCell(m.where)} |`));
   } else out.push("None.");
+  const sus = [], susMissed = [];
+  list.forEach((x, i) => {
+    suspectsOf(x.result).forEach((u, k) => sus.push({ n: i + 1, u, m: x.review?.suspects?.[k] }));
+    for (const m of x.review?.missedSuspects || []) susMissed.push({ n: i + 1, m });
+  });
+  out.push("", `## Suspected conditions (${sus.length})`, "");
+  if (sus.length) {
+    out.push(`| Document | Condition | Evidence strength | Why | The words HIDE quoted | Check | Tester's note |`, `|---|---|---|---|---|---|---|`);
+    sus.forEach(({ n, u, m }) => out.push(`| ${n} | ${mdCell(u.condition)} | ${u.strength} | ${mdCell(u.why)} | ${mdCell(u.evidence.map((e) => `${e.kind}: ${e.quote}`).join(" / "))} | ${SUS_CHECK(m)} | ${mdCell(m?.note)} |`));
+  } else out.push("None.");
+  out.push("", `## Conditions HIDE should have suspected (${susMissed.length})`, "");
+  if (susMissed.length) {
+    out.push(`| Document | Condition | What points to it |`, `|---|---|---|`);
+    susMissed.forEach(({ n, m }) => out.push(`| ${n} | ${mdCell(m.condition)} | ${mdCell(m.why)} |`));
+  } else out.push("None.");
   out.push("", `## Documents`, "");
   list.forEach((x, i) => {
     const t = tally(x);
@@ -2467,7 +2547,8 @@ async function copySummary() {
   const s = totals(finished());
   const text = `HIDE test: ${s.docs} document${s.docs === 1 ? "" : "s"} checked by ${settings.name || "me"}.\n`
     + `Accuracy ${pct(s.accuracy)} (${s.right} right, ${s.wrongValue} with a wrong value, ${s.extra} that shouldn't be listed), completeness ${pct(s.completeness)} (${s.missed} missed), `
-    + `documents fully right ${pct(s.exactRate)}, details checked ${pct(s.checkedRate)}.`;
+    + `documents fully right ${pct(s.exactRate)}, details checked ${pct(s.checkedRate)}.`
+    + (s.sus || s.susMissed ? `\nSuspected conditions: ${s.susAgree} of ${s.susChecked} checked were reasonable (${s.sus} listed), ${s.susStated} already stated in the document, ${s.susMissed} missed.` : "");
   try { await navigator.clipboard.writeText(text); toast("Summary copied: paste it into your email."); } catch { toast("Couldn't copy. Select the numbers and copy them by hand.", "err"); }
 }
 
@@ -2550,7 +2631,8 @@ document.addEventListener("click", async (e) => {
   if (!locked.has(b.dataset.origAccess) && cur()) noteView("orig");
 });
 
-const hasChecks = (x) => !!x.review && (Object.keys(x.review.marks || {}).length > 0 || (x.review.missed || []).length > 0);
+const hasChecks = (x) => !!x.review && (Object.keys(x.review.marks || {}).length > 0 || (x.review.missed || []).length > 0
+  || Object.keys(x.review.suspects || {}).length > 0 || (x.review.missedSuspects || []).length > 0);
 function dropItem(x) {
   x.state = "removed"; x.abort?.abort();
   docs = docs.filter((y) => y !== x);
@@ -2776,6 +2858,71 @@ function itemCard(e, i, m, cols) {
     <div class="fix" ${v === "wrong" ? "" : "hidden"}>${v === "wrong" ? fixForm(e, m) : ""}</div></div>
   </article>`;
 }
+const KIND_WORD = { medication: "Medication", lab: "Lab", vital: "Vital", imaging: "Imaging", procedure: "Procedure", device: "Device", symptom: "Symptom", exam: "Exam", history: "History", other: "Other" };
+function susFix(m) {
+  return `<label class="tick"><input type="checkbox" data-sus-stated ${m?.stated ? "checked" : ""}><span>The document already states this as a diagnosis</span></label>
+    <input type="text" class="sus-note" placeholder="Why isn't it reasonable? (a few words)" aria-label="Why it isn't reasonable" value="${esc(m?.note || "")}">`;
+}
+function susCard(u, i, m) {
+  const v = m?.verdict || "";
+  return `<article class="sus ${v ? "v-" + v : ""}" data-sus="${i}">
+    <div class="sus-top"><span class="seq">S${i + 1}</span>
+      <h4>${esc(u.condition)} <span class="pill ${u.strength === "strong" ? "good" : ""}" title="${u.strength === "strong" ? "Two or more pieces of evidence of different kinds" : "One kind of evidence"}">${u.strength === "strong" ? "Strong evidence" : "Moderate evidence"}</span></h4>
+      <span class="seg verdict" role="group" aria-label="Is this suspect reasonable?">
+        <button type="button" data-sv="agree" aria-pressed="${v === "agree"}">✓ Reasonable</button>
+        <button type="button" data-sv="disagree" aria-pressed="${v === "disagree"}">✗ Not reasonable</button>
+      </span></div>
+    ${u.why ? `<p class="sus-why"><b>Why:</b> ${esc(u.why)}</p>` : ""}
+    <div class="sus-ev-label">The evidence, in the document's words (click to see it there)</div>
+    ${u.evidence.map((e) => `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}"><span class="kind">${esc(KIND_WORD[e.kind] || "Other")}</span><span>${esc(e.quote)}</span></button>`).join("")}
+    <div class="sus-fix" ${v === "disagree" ? "" : "hidden"}>${v === "disagree" ? susFix(m) : ""}</div>
+  </article>`;
+}
+/** The section of suspected conditions: HIDE's, the ones the reviewer added, and the form to add one. */
+function suspectSection(x) {
+  const res = x.result, rv = x.review, list = suspectsOf(res);
+  if (!Array.isArray(res.suspects)) return `<section class="grp" data-g="suspects"><div class="grp-head"><h3>Suspected conditions</h3></div>
+    <div class="callout">This document was read before HIDE listed suspected conditions. <button class="btn sm" type="button" data-reread style="margin-left:8px">Read it again</button></div></section>`;
+  const added = rv.missedSuspects.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.why ? `<br><span class="sub">${esc(m.why)}</span>` : ""}</span>
+    <button class="btn sm" type="button" data-unsus="${i}">Remove</button></li>`).join("");
+  return `<section class="grp" data-g="suspects">
+    <div class="grp-head"><h3>Suspected conditions <span class="count">${list.length}</span></h3><button class="btn sm" type="button" data-sus-add>+ Add one HIDE should have suspected</button></div>
+    <p class="sub sus-intro">Conditions the document's facts point to, but that it doesn't state as a diagnosis. They are questions for the provider, never diagnoses. Is each one reasonable to ask about?</p>
+    ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking for suspected conditions in this document, so some may be missing.</div>' : ""}
+    ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<div class="callout">HIDE suspects nothing in this document. If you would, add it.</div>'}
+    ${statedOf(res).length ? `<p class="sub stated-line"><b>Not suspects, because the document names them itself:</b> ${statedOf(res).map((c) => c.quote ? `<button type="button" class="q-chip quote-chip" data-q="${esc(c.quote)}" title="Show where the document names it">${esc(c.condition)}</button>` : `<span class="q-chip">${esc(c.condition)}</span>`).join(" ")}<br>If one of these is not really stated in the document, add it above as one HIDE should have suspected.</p>` : ""}
+    ${res.suspects_left_out ? `<p class="sub" style="margin:8px 0 0">HIDE left out ${res.suspects_left_out} more: another wording of a condition the document names, or the evidence wasn't found in the document.</p>` : ""}
+    ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
+    <div class="miss-form" id="sus-form" hidden></div>
+  </section>`;
+}
+const susForm = () => `<b>Add a condition HIDE should have suspected</b>
+  <div class="fix-grid"><label>Condition<input type="text" data-sus-new="condition"></label></div>
+  <input type="text" data-sus-new="why" placeholder="What in the document points to it? Paste or type the words" aria-label="What points to it">
+  <div class="row end"><button class="btn sm" type="button" data-sus-cancel>Cancel</button><button class="btn sm primary" type="button" data-sus-ok>Add to suspected conditions</button></div>`;
+/** Asks HIDE for the open document again (its text is kept); the checks made on the old answer go with it. */
+async function rereadCurrent() {
+  const x = cur();
+  if (!x) return;
+  if (hasChecks(x) && !(await confirmBox("Read this document again?", "HIDE reads it afresh, with suspected conditions. Your checks on this document are removed, because the new answer may differ. You can't undo this.", "Read it again", true))) return;
+  x.result = null; x.review = null; x.state = "ready"; x.msg = "";
+  curId = null; local.del("hb-open");
+  changed0(x); renderResult(); renderDocs(); showTab("docs"); pump();
+  toast(paused ? "This document will be read when you press Resume." : "Reading it again. It comes back under Ready to check.");
+}
+function setSus(i, v) {
+  const x = cur(), marks = x.review.suspects, prev = marks[i];
+  if (prev?.verdict === v) delete marks[i];  // pressing the chosen answer again unmarks it
+  else marks[i] = v === "disagree" ? { verdict: "disagree", stated: !!prev?.stated, note: prev?.note || "" } : { verdict: "agree" };
+  const card = $(`#result .sus[data-sus="${i}"]`), m = marks[i], now = m?.verdict || "";
+  card.className = "sus " + (now ? "v-" + now : "");
+  $$("[data-sv]", card).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sv === now)));
+  const fix = $(".sus-fix", card);
+  fix.hidden = now !== "disagree";
+  fix.innerHTML = now === "disagree" ? susFix(m) : "";
+  if (now === "disagree") $(".sus-note", card).focus();
+  changed();
+}
 /** The patient and the visit in one line, above the tables. */
 function summaryLine(res) {
   const val = (g, k) => { const f = res[g]?.[k]; return f && f.value != null && f.value !== "" ? String(f.value) : ""; };
@@ -2790,7 +2937,8 @@ function jumpBar() {
   const x = cur(), nav = $("#result .jump");
   if (!x || !nav) return;
   const list = entries(x.result), marks = x.review.marks;
-  nav.innerHTML = GROUPS.map(([g, title]) => {
+  const sus = suspectsOf(x.result), sm = x.review.suspects || {}, sdone = sus.filter((_, i) => sm[i]).length;
+  nav.innerHTML = (Array.isArray(x.result.suspects) ? `<button type="button" data-jump="suspects" class="${sus.some((_, i) => sm[i]?.verdict === "disagree") ? "has-bad" : sus.length && sdone === sus.length ? "all-done" : ""}">Suspected conditions <span class="count">${sdone}/${sus.length}</span></button>` : "") + GROUPS.map(([g, title]) => {
     const items = list.filter((e) => e.g === g);
     if (!items.length) return "";
     const done = items.filter((e) => marks[e.key]).length, bad = items.some((e) => marks[e.key]?.verdict === "wrong");
@@ -2817,6 +2965,7 @@ function renderResult() {
   box.classList.toggle("enter", fresh);
   if (fresh) setTimeout(() => box.classList.remove("enter"), 1000);
   const res = x.result, rv = (x.review ||= newReview()), list = entries(res), orig = hasOriginal(x);
+  rv.suspects ||= {}; rv.missedSuspects ||= [];  // checks saved before suspects existed
   const warns = [
     res.complete === false ? "HIDE couldn't read part of this document to the end, so some details may be missing. Please look for missed details with extra care." : "",
     res.left_out_unquoted ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. If one belongs here, add it as missed.` : "",
@@ -2850,10 +2999,11 @@ function renderResult() {
       <div class="card-head"><h2>What HIDE found</h2>
         <span class="sub">${x.state === "done" ? "This document is finished. You can still change your checks; they are saved as you go."
           : "Is each detail exactly as the document says? Mark each one. A detail you don't mark counts as not checked."}</span>
-        <span class="right"><span class="pill">${num(list.length)} detail${list.length === 1 ? "" : "s"}</span></span></div>
+        <span class="right"><span class="pill">${num(list.length)} detail${list.length === 1 ? "" : "s"}</span>${Array.isArray(res.suspects) ? ` <span class="pill">${suspectsOf(res).length} suspected</span>` : ""}</span></div>
       ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="callout warn">${esc(w)}</div>`).join("")}</div>` : ""}
       ${summaryLine(res)}
-      ${list.length ? '<p class="section-hint">Click a detail to see the words it came from, marked in the document. <span class="kbd-hint">Keys: 1 Right · 2 Wrong · J and K move to the next or previous detail · Enter finishes the document.</span></p><nav class="jump" aria-label="Jump to a kind of detail"></nav>' : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}
+      ${list.length ? '<p class="section-hint">Click a detail to see the words it came from, marked in the document. <span class="kbd-hint">Keys: 1 Right · 2 Wrong · J and K move to the next or previous detail · Enter finishes the document.</span></p><nav class="jump" aria-label="Jump to a kind of detail"></nav>' : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div><nav class="jump" aria-label="Jump to a kind of detail"></nav>'}
+      ${suspectSection(x)}
       ${filled.join("")}
       ${empty.length ? `<div class="none-row"><span class="sub">HIDE found nothing for these. If the document has one, add it:</span>
         ${empty.map(([g, title]) => `<button class="q-chip" type="button" data-add-missed="${g}">+ ${esc(title)}</button>`).join("")}
@@ -2899,10 +3049,32 @@ function setMark(c, v, byKey = false) {
 $("#result").addEventListener("click", (e) => {
   const x = cur();
   if (!x) return;
-  const q = e.target.closest("button.quote");
+  const q = e.target.closest("button.quote, button.quote-chip");
   if (q) { showInNote(q.dataset.q || q.textContent); return; }
   const card0 = e.target.closest(".it");
+  if (e.target.closest("[data-reread]")) { rereadCurrent(); return; }
+  const sv = e.target.closest("[data-sv]");
+  if (sv) { setSus(+sv.closest(".sus").dataset.sus, sv.dataset.sv); return; }
+  if (e.target.closest("[data-sus-add]")) {
+    const form = $("#sus-form");
+    form.hidden = !form.hidden;
+    form.innerHTML = form.hidden ? "" : susForm();
+    if (!form.hidden) { $("[data-sus-new]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    return;
+  }
+  if (e.target.closest("[data-sus-cancel]")) { const f = $("#sus-form"); f.hidden = true; f.innerHTML = ""; return; }
+  if (e.target.closest("[data-sus-ok]")) {
+    const condition = $('[data-sus-new="condition"]').value.trim(), why = $('[data-sus-new="why"]').value.trim();
+    if (!condition) { toast("Fill in the condition first.", "err"); $('[data-sus-new="condition"]').focus(); return; }
+    x.review.missedSuspects.push({ condition, why });
+    changed(); keepScroll(renderResult);
+    toast("Added. Thank you: this is exactly what improves HIDE.");
+    return;
+  }
+  const unsus = e.target.closest("[data-unsus]");
+  if (unsus) { x.review.missedSuspects.splice(+unsus.dataset.unsus, 1); changed(); keepScroll(renderResult); return; }
   const jump = e.target.closest("[data-jump]");
+  if (jump && jump.dataset.jump === "suspects") { $('#result .grp[data-g="suspects"]').scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   if (jump) { const first = $(`.grp[data-g="${jump.dataset.jump}"] .it`); if (first) setActive($$("#result .it").indexOf(first)); return; }
   if (card0) { const was = card0.classList.contains("active"); setActive($$("#result .it").indexOf(card0), false, !was && !e.target.closest(".more, .verdict")); }
   const vb = e.target.closest(".verdict button");
@@ -2936,6 +3108,15 @@ $("#result").addEventListener("input", (e) => {
   const x = cur();
   if (!x) return;
   if (e.target.id === "comment") { x.review.comment = e.target.value; changed(); return; }
+  const sc = e.target.closest(".sus");
+  if (sc) {
+    const m = x.review.suspects[sc.dataset.sus];
+    if (!m || m.verdict !== "disagree") return;
+    if (e.target.matches("[data-sus-stated]")) m.stated = e.target.checked;
+    else if (e.target.matches(".sus-note")) m.note = e.target.value;
+    changed();
+    return;
+  }
   const c = cardOf(e.target), m = c && c.marks[c.e.key];
   if (!m || m.verdict !== "wrong") return;
   if (e.target.matches("[data-fix]")) {
@@ -2950,6 +3131,8 @@ $("#result").addEventListener("input", (e) => {
   changed();
 });
 $("#result").addEventListener("keydown", (e) => {  // Enter in a "missed" form adds it
+  if (e.key === "Enter" && e.target.matches("[data-sus-new]")) { e.preventDefault(); e.stopPropagation(); $("[data-sus-ok]").click(); return; }
+  if (e.key === "Enter" && e.target.matches(".sus-note")) { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === "Enter" && e.target.matches("[data-miss], [data-miss-where]")) { e.preventDefault(); e.stopPropagation(); $("[data-miss-add]", e.target.closest(".miss-form")).click(); }
 });
 function setActive(i, scroll = true, show = scroll) {
@@ -2995,13 +3178,15 @@ function tallyBar() {
   const x = cur();
   if (!x) return;
   const t = tally(x), left = t.items - t.checked, bad = t.wrongValue + t.extra;
-  $("#tally").innerHTML = `<b>${t.checked} of ${t.items}</b> detail${t.items === 1 ? "" : "s"} checked${bad ? ` · <span style="color:var(--critical)">${bad} wrong</span>` : ""}${t.missed ? ` · <span style="color:var(--warning)">${t.missed} added</span>` : ""}${left && t.checked ? ` · ${left} not checked` : ""}`;
+  const susLeft = t.sus - t.susChecked;
+  $("#tally").innerHTML = `<b>${t.checked} of ${t.items}</b> detail${t.items === 1 ? "" : "s"} checked${bad ? ` · <span style="color:var(--critical)">${bad} wrong</span>` : ""}${t.missed ? ` · <span style="color:var(--warning)">${t.missed} added</span>` : ""}${left && t.checked ? ` · ${left} not checked` : ""}`
+    + (t.sus || t.susMissed ? ` · <b>${t.susChecked} of ${t.sus}</b> suspect${t.sus === 1 ? "" : "s"} checked${t.susDisagree ? ` · <span style="color:var(--critical)">${t.susDisagree} not reasonable</span>` : ""}${t.susMissed ? ` · <span style="color:var(--warning)">${t.susMissed} added</span>` : ""}` : "");
   $("#finish").textContent = x.state === "done" ? "Close this document" : nextReady(x) ? "Finish and go to the next document" : "Finish this document";
   $("#mark-rest").hidden = !left;
   $("#discard").hidden = !hasChecks(x);
   $("#actionbar").hidden = $("#tab-review").hidden;
-  $("#review-fill").style.width = (t.items ? Math.min(100, t.checked / t.items * 100) : 100) + "%";
-  $("#finish").classList.toggle("ready", x.state !== "done" && t.items > 0 && !left);
+  $("#review-fill").style.width = (t.items + t.sus ? Math.min(100, (t.checked + t.susChecked) / (t.items + t.sus) * 100) : 100) + "%";
+  $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus > 0 && !left && !susLeft);
   jumpBar();
 }
 $("#discard").onclick = async () => {
@@ -3023,6 +3208,16 @@ $("#finish").onclick = () => {
     const i = list.findIndex((e) => e.key === key);
     toast(`Detail ${i + 1} is marked wrong. Type the right value, tick "shouldn't be listed", or say what is wrong.`, "err");
     setActive(i); $$("#result .it")[i]?.querySelector("[data-fix]")?.focus();
+    return;
+  }
+  if ($("#sus-form") && !$("#sus-form").hidden && $$("[data-sus-new]").some((i) => i.value.trim())) {
+    toast("You started adding a suspected condition. Press its Add button, or Cancel, before finishing.", "err"); $("#sus-form").scrollIntoView({ block: "center", behavior: "smooth" }); return;
+  }
+  for (const [i, m] of Object.entries(x.review.suspects || {})) {
+    if (m.verdict !== "disagree" || m.stated || (m.note || "").trim()) continue;
+    toast(`Suspect ${+i + 1} is marked not reasonable. Tick "already states this", or say why in a few words.`, "err");
+    const card = $(`#result .sus[data-sus="${i}"]`);
+    card?.scrollIntoView({ block: "center", behavior: "smooth" }); $(".sus-note", card)?.focus();
     return;
   }
   const was = x.state;
@@ -3048,6 +3243,7 @@ function renderScores() {
   $("#metrics").innerHTML = `
     <div class="tile"><div class="l">Accuracy</div><div class="v">${pct(s.accuracy)}</div><div class="n">${s.right} right · ${s.wrongValue + s.extra} wrong</div></div>
     <div class="tile"><div class="l">Completeness</div><div class="v">${pct(s.completeness)}</div><div class="n">${s.missed} missed</div></div>
+    ${s.sus || s.susMissed ? `<div class="tile"><div class="l">Suspects reasonable</div><div class="v">${pct(s.susRate)}</div><div class="n">${s.susAgree} of ${s.susChecked} checked${s.susMissed ? ` · ${s.susMissed} missed` : ""}</div></div>` : ""}
     <div class="tile"><div class="l">Documents fully right</div><div class="v">${pct(s.exactRate)}</div><div class="n">${s.exact} of ${s.docs} document${s.docs === 1 ? "" : "s"}</div></div>
     <div class="tile"><div class="l">Details checked</div><div class="v">${pct(s.checkedRate)}</div><div class="n">${s.checked} of ${s.items}${s.items - s.checked ? ` · ${s.items - s.checked} not checked` : ""}</div></div>`;
   $("#metric-line").textContent = `${s.docs} document${s.docs === 1 ? "" : "s"} finished.` + (s.medianMs != null ? ` Typical time for HIDE to read one: ${fmtSec(s.medianMs)}.` : "");
