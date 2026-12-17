@@ -707,12 +707,26 @@
   #result .grp[data-g="visit"] .it .c.first::first-letter { text-transform: uppercase; }
   #result .it .more button.quote, #result .sus button.quote { border-left: 0; border-radius: 8px; background: var(--surface); }
   #result .sub-head { display: flex; gap: 8px; margin: 20px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  #result .sub-head .add-link { margin-left: auto; text-transform: none; letter-spacing: 0; }
   #result .grp-head + .sub-head { margin-top: 4px; }
   #result .quiet-line { margin: 8px 2px 0; font-size: 14px; color: var(--muted); }
   .named-list { border-radius: 14px; background: var(--surface-2); overflow: hidden; }
   .named { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 4px 16px; align-items: baseline; width: 100%; padding: 11px 16px; border: 0; border-top: 1px solid var(--border);
     background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-  .named:first-child { border-top: 0; }
+  /* a named condition: where the document says it, the two marks, and what is wrong with it under them */
+  .nmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-top: 1px solid var(--border); }
+  .nmd:first-child { border-top: 0; }
+  .nmd .named { border-top: 0; }
+  .nmd.v-wrong { background: color-mix(in srgb, var(--critical) 9%, var(--surface-2)); }
+  #result .nmd .seg.verdict { flex-wrap: nowrap; gap: 8px; padding-right: 16px; }
+  #result .nmd .seg.verdict button { flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; line-height: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--text-2); box-shadow: none; }
+  #result .nmd .seg.verdict button svg { display: block; }
+  #result .nmd .seg.verdict button[data-nc="correct"]:hover { background: var(--good-wash); color: var(--good); }
+  #result .nmd .seg.verdict button[data-nc="wrong"]:hover { background: var(--crit-wash); color: var(--critical); }
+  #result .nmd .seg.verdict button[data-nc="correct"][aria-pressed="true"] { background: var(--good); color: #fff; }
+  #result .nmd .seg.verdict button[data-nc="wrong"][aria-pressed="true"] { background: var(--critical); color: #fff; }
+  .nmd-fix { grid-column: 1 / -1; padding: 2px 16px 14px; }
+  .nmd-fix[hidden] { display: none; } .nmd-fix > input { width: 100%; box-sizing: border-box; margin-top: 8px; }
   .named:hover { background: var(--surface-3); }
   .named b { font-size: 15.5px; font-weight: 600; }
   .named span { font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
@@ -732,6 +746,8 @@
   .nf:first-child { border-top: 0; }
   .nf-name { font-size: 15.5px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
   .nf-note { font-size: 14px; color: var(--muted); }
+  .nf button.quote-chip { grid-column: 1 / -1; justify-self: start; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13.5px; color: var(--text-2); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .nf button.quote-chip:hover { text-decoration: underline; }
   .nf-quote { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
   /* a narrow window: a detail's parts stack under its name, each with its label, and the two marks stay at the right */
   @media (max-width: 720px) {
@@ -996,7 +1012,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.2.0", build: "7d8389c96159" };
+const APP = { version: "1.4.0", build: "d03360dd1d2f" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1830,7 +1846,7 @@ async function extractItem(item) {
   } finally { clearTimeout(limit); item.abort = null; }
 }
 
-const newReview = () => ({ marks: {}, missed: [], suspects: {}, missedSuspects: [], comment: "" });
+const newReview = () => ({ marks: {}, missed: [], suspects: {}, missedSuspects: [], named: {}, missedNamed: [], comment: "" });
 function openItem(item, go = true) {
   if (!item?.result) return;
   item.review ||= newReview();
@@ -2058,7 +2074,7 @@ function drawDocs() {
   const donePill = (x) => {
     const t = tally(x), bad = t.wrongValue + t.extra;
     return t.exact ? '<span class="pill good">✓ Finished: all right</span>'
-      : `<span class="pill ${bad || t.missed || t.susDisagree || t.susMissed ? "bad" : ""}">✓ Finished: ${[bad ? `${bad} wrong` : "", t.missed ? `${t.missed} added` : "", t.susDisagree ? `${t.susDisagree} suspect${t.susDisagree === 1 ? "" : "s"} not reasonable` : "", t.susMissed ? `${t.susMissed} suspect${t.susMissed === 1 ? "" : "s"} added` : "", t.items - t.checked + t.sus - t.susChecked ? `${t.items - t.checked + t.sus - t.susChecked} not checked` : ""].filter(Boolean).join(" · ") || "checked"}</span>`;
+      : `<span class="pill ${bad || t.missed || t.nmWrong || t.nmMissed || t.susDisagree || t.susMissed ? "bad" : ""}">✓ Finished: ${[bad ? `${bad} wrong` : "", t.missed ? `${t.missed} added` : "", t.nmWrong ? `${t.nmWrong} condition${t.nmWrong === 1 ? "" : "s"} wrong` : "", t.nmMissed ? `${t.nmMissed} condition${t.nmMissed === 1 ? "" : "s"} added` : "", t.susDisagree ? `${t.susDisagree} suspect${t.susDisagree === 1 ? "" : "s"} not reasonable` : "", t.susMissed ? `${t.susMissed} suspect${t.susMissed === 1 ? "" : "s"} added` : "", t.items - t.checked + t.sus - t.susChecked + t.nm - t.nmChecked ? `${t.items - t.checked + t.sus - t.susChecked + t.nm - t.nmChecked} not checked` : ""].filter(Boolean).join(" · ") || "checked"}</span>`;
   };
   const pillOf = (x) => x.state === "done" ? donePill(x) : x.state !== "scan" || !x.auto ? pill[x.state]
     : x.failed ? `<span class="pill warn">Couldn't be read</span>` : `<span class="pill">${paused ? "Paused" : "Waiting to be read"}</span>`;
@@ -2087,7 +2103,7 @@ function drawDocs() {
       ${working && paused ? '<button class="btn sm soft" type="button" data-q-resume>Resume</button>' : ""}
       ${have ? `<details class="menu" data-menu="dl"><summary class="btn sm">Download ▾</summary><div class="menu-pop">
         <button type="button" data-dl="xlsx"><b>Results (Excel or Google Sheets)</b><br><span class="sub">Every document's details and your checks</span></button>
-        <button type="button" data-dl="review"><b>Review file, to send to a reviewer</b><br><span class="sub">The documents with their details, originals and checks: they open it and check, with no waiting</span></button>
+        <button type="button" data-dl="review"><b>Review file, to send to Triman or a reviewer</b><br><span class="sub">The documents with their details, originals and checks. Your corrections improve HIDE from this file</span></button>
         ${done ? `<button type="button" data-dl="md">Report for Triman (.md)</button><button type="button" data-dl="copy">Copy a summary for an email</button>` : ""}
         </div></details>` : ""}
       <details class="menu" data-menu="more"><summary class="btn sm" aria-label="More actions">More ▾</summary><div class="menu-pop">${more}</div></details>
@@ -2382,7 +2398,8 @@ const fixWords = (e, m) => Object.entries(m?.fix || {}).map(([c, to]) => `${(GRO
 /** Counts for one document. A detail that isn't marked is not checked, and never counts as right. */
 function tally(x) {
   const zero = () => ({ items: 0, checked: 0, right: 0, wrongValue: 0, extra: 0, missed: 0 });
-  const t = { ...zero(), by: {}, sus: 0, susChecked: 0, susAgree: 0, susStated: 0, susDisagree: 0, susMissed: (x.review?.missedSuspects || []).length };
+  const t = { ...zero(), by: {}, sus: 0, susChecked: 0, susAgree: 0, susStated: 0, susDisagree: 0, susMissed: (x.review?.missedSuspects || []).length,
+    nm: 0, nmChecked: 0, nmRight: 0, nmWrong: 0, nmMissed: (x.review?.missedNamed || []).length };
   const by = (g) => (t.by[g] ||= zero());
   suspectsOf(x.result).forEach((_, i) => {
     const m = x.review?.suspects?.[i];
@@ -2390,6 +2407,11 @@ function tally(x) {
     if (!m) return;
     t.susChecked++;
     if (m.verdict === "agree") t.susAgree++; else { t.susDisagree++; if (m.stated) t.susStated++; }
+  });
+  statedOf(x.result).forEach((_, i) => {
+    const m = x.review?.named?.[i];
+    t.nm++;
+    if (m) { t.nmChecked++; t[m.verdict === "correct" ? "nmRight" : "nmWrong"]++; }
   });
   const marks = x.review?.marks || {};
   for (const e of entries(x.result)) {
@@ -2400,7 +2422,8 @@ function tally(x) {
     t.checked++; b.checked++; t[k]++; b[k]++;
   }
   for (const m of x.review?.missed || []) { t.missed++; by(m.g).missed++; }
-  t.exact = t.checked === t.items && !t.wrongValue && !t.extra && !t.missed && t.susChecked === t.sus && !t.susDisagree && !t.susMissed;
+  t.exact = t.checked === t.items && !t.wrongValue && !t.extra && !t.missed && t.susChecked === t.sus && !t.susDisagree && !t.susMissed
+    && !t.nmWrong && !t.nmMissed && (t.nmChecked === t.nm || !x.review?.named);  // (documents checked before named conditions could be)
   return t;
 }
 /** HIDE's suspected conditions for a document: [{ condition, strength, why, evidence: [{ quote, kind }] }]. */
@@ -2413,13 +2436,25 @@ function suspectsOf(res) {
 const statedOf = (res) => (Array.isArray(res?.stated_conditions) ? res.stated_conditions : []).filter((c) => c && typeof c.condition === "string")
   .map((c) => ({ condition: c.condition, quote: typeof c.quote === "string" ? c.quote : "" }));
 const SUS_CHECK = (m) => (!m ? "Not checked" : m.verdict === "agree" ? "Reasonable" : m.stated ? "Already stated in the document" : "Not reasonable");
-const SUS_KEYS = ["sus", "susChecked", "susAgree", "susStated", "susDisagree", "susMissed"];
+/** Why a named condition is wrong. "twice": the condition is right, the second row isn't. */
+const NAMED_WHY = { denied: "Denied, ruled out or only screened for", maybe: "Only possible or suspected", family: "A relative's, not the patient's", past: "Resolved: the patient no longer has it",
+  notone: "Not a diagnosis (a symptom, finding, test or procedure)", twice: "Listed twice", name: "Wrong name: the right one is below", other: "Something else: see the note" };
+const NAMED_CHECK = (m) => (!m ? "Not checked" : m.verdict === "correct" ? "Right" : "Wrong");
+const namedWhy = (m) => (m?.verdict === "wrong" ? NAMED_WHY[m.why] || "" : "");
+/** What stands in the document by a name HIDE knows but is in none of its details: [{ g, what, quote }]. */
+const unreadOf = (res) => (Array.isArray(res?.unread) ? res.unread : []).filter((u) => u && GROUP[u.kind] && !NAMED[u.kind] && (u.what || u.quote))
+  .map((u) => ({ g: u.kind, what: String(u.what || ""), quote: String(u.quote || u.what || "") }))
+  // the same words once: the longest ("atorvastatin 20 mg"), and a colonoscopy as a procedure, not as imaging too
+  .filter((u, i, all) => !all.some((o, k) => k !== i && o.quote === u.quote && o.what.toLowerCase().includes(u.what.toLowerCase())
+    && (o.what.length > u.what.length || (o.g === u.g ? k < i : o.g === "procedures" || (u.g !== "procedures" && k < i)))));
+const SUS_KEYS = ["nm", "nmChecked", "nmRight", "nmWrong", "nmMissed", "sus", "susChecked", "susAgree", "susStated", "susDisagree", "susMissed"];
 const KEYS = ["items", "checked", "right", "wrongValue", "extra", "missed"];
 const rates = (s) => {
   s.accuracy = ratio(s.right, s.checked);
   // the details the documents had: the ones HIDE listed that belong there (right, or with a wrong value) and the ones added
   s.completeness = ratio(s.right + s.wrongValue, s.right + s.wrongValue + s.missed);
   s.checkedRate = ratio(s.checked, s.items);
+  if ("nm" in s) { s.nmAccuracy = ratio(s.nmRight, s.nmChecked); s.nmCompleteness = ratio(s.nmRight, s.nmRight + s.nmMissed); }
   if ("sus" in s) s.susRate = ratio(s.susAgree, s.susChecked);
   return s;
 };
@@ -2486,9 +2521,18 @@ async function exportXlsx() {
         m ? SUS_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.note || ""]); });
     for (const m of x.review?.missedSuspects || []) susRows.push([name, patient, m.condition, "", "", m.why || "", "Reviewer", "Added (missed by HIDE)", ""]);
   }
+  const namedRows = [], unreadRows = [];
+  for (const x of docs) {
+    if (!x.result) continue;
+    const name = docName(x), patient = val(x, "patient", "name"), done = x.state === "done";
+    statedOf(x.result).forEach((c, k) => { const m = x.review?.named?.[k];
+      namedRows.push([name, patient, c.condition, c.quote, "HIDE", m ? NAMED_CHECK(m) : done ? "Not checked" : "Not reviewed yet", namedWhy(m), m?.verdict === "wrong" ? m.fix || "" : "", m?.note || ""]); });
+    for (const m of x.review?.missedNamed || []) namedRows.push([name, patient, m.condition, m.where || "", "Reviewer", "Added (missed by HIDE)", "", "", ""]);
+    for (const u of unreadOf(x.result)) unreadRows.push([name, patient, GROUP[u.g][1], u.what, u.quote]);
+  }
   const s = totals(finished());
   const kindRows = GROUPS.filter(([g]) => s.by[g]).map(([g, title]) => { const b = s.by[g]; return [title, b.items, b.checked, b.right, b.wrongValue, b.extra, b.missed, b.accuracy == null ? "" : pct(b.accuracy), b.completeness == null ? "" : pct(b.completeness)]; });
-  const MARK = { Reasonable: "good", "Not reasonable": "bad", "Already stated in the document": "bad", Right: "good", "Wrong value": "bad", "Shouldn't be listed": "bad", "Not checked": "warn", "Not reviewed yet": "warn", "Added (missed by HIDE)": "warn",
+  const MARK = { Reasonable: "good", "Not reasonable": "bad", "Already stated in the document": "bad", Right: "good", Wrong: "bad", "Wrong value": "bad", "Shouldn't be listed": "bad", "Not checked": "warn", "Not reviewed yet": "warn", "Added (missed by HIDE)": "warn",
     Reviewed: "good", "Ready to review": "warn", "Part couldn't be read": "warn" };
   const markBy = (...cols) => (r, j) => (cols.includes(j) ? MARK[r[j]] || (/^Problem/.test(r[j]) ? "bad" : null) : null);
   const D = { h: "Document", w: 40, rep: true, keep: true };
@@ -2499,12 +2543,15 @@ async function exportXlsx() {
       ["Still being read", docs.filter((x) => !x.result && !isProblem(x)).length], ["Problems (couldn't be read)", docs.filter(isProblem).length], ["", ""],
       ["Reviewed documents"], ["Accuracy (of the details checked)", s.accuracy ?? "–", s.accuracy != null ? "percent" : ""], ["Completeness", s.completeness ?? "–", s.completeness != null ? "percent" : ""],
       ["Details checked", `${s.checked} of ${s.items}`], ["Right", s.right], ["Wrong value", s.wrongValue], ["Shouldn't be listed", s.extra], ["Added by the reviewer (missed by HIDE)", s.missed],
+      ["Named conditions listed", s.nm], ["Named conditions checked", s.nmChecked], ["Named conditions right", s.nmRight], ["Named conditions wrong", s.nmWrong], ["Named conditions added by the reviewer (missed by HIDE)", s.nmMissed],
       ["Suspected conditions listed", s.sus], ["Suspects checked", s.susChecked], ["Reasonable", s.susAgree], ["Already stated in the document", s.susStated],
       ["Not reasonable", s.susDisagree - s.susStated], ["Suspects added by the reviewer (missed by HIDE)", s.susMissed],
       ["Documents fully right", `${s.exact} of ${s.docs}`], ["", ""],
       ["The tabs"],
       ["Documents", "One row per document: the patient and the visit as HIDE read them, its status and its counts."],
       ["Medical details", "One row per detail: what HIDE found, the reviewer's check, and what the reviewer corrected. Details the reviewer added have rows too."],
+      ["Named conditions", "One row per condition HIDE says the document names, the document's words, and the reviewer's check. Conditions the reviewer added have rows too."],
+      ["Found, not read", "Words in the document that HIDE knows as a drug, test, procedure and so on, but that are in none of its details."],
       ["Suspected conditions", "One row per condition HIDE suspected: why, the document's words it rests on, and the reviewer's check. Conditions the reviewer added have rows too."],
       ["By kind of detail", "The reviewed documents' counts and scores for each kind: labs, medications, vitals and the rest."], ["", ""],
       ["Reading the tables"],
@@ -2522,6 +2569,11 @@ async function exportXlsx() {
     { name: "Medical details", rows, group: (r) => r[0], mark: markBy(11),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "Item", w: 30, keep: true }, { h: "Value", w: 22, keep: true }, { h: "Unit", w: 10 }, { h: "Flag or status", w: 14 }, { h: "Normal range", w: 16 }, { h: "Date", w: 13 },
         { h: "More", w: 44, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true }, { h: "Corrected", w: 40, kind: "long" }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+    { name: "Named conditions", rows: namedRows, group: (r) => r[0], mark: markBy(5),
+      cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Condition", w: 34, keep: true }, { h: "The document's words", w: 50, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true },
+        { h: "What is wrong", w: 34, kind: "long" }, { h: "Corrected", w: 30 }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+    { name: "Found, not read", rows: unreadRows, group: (r) => r[0],
+      cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "What", w: 34, keep: true }, { h: "The document's words", w: 60, kind: "long", keep: true }] },
     { name: "Suspected conditions", rows: susRows, group: (r) => r[0], mark: markBy(7),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Suspected condition", w: 30, keep: true }, { h: "Evidence strength", w: 11, keep: true }, { h: "Why", w: 50, kind: "long", keep: true },
         { h: "The document's words", w: 60, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 26, keep: true }, { h: "Reviewer's note", w: 40, kind: "long" }] },
@@ -2542,6 +2594,7 @@ function reportData(list) {
     report: "HIDE manual test", app: APP, tester: settings.name || "", created: new Date().toISOString(),
     metrics: { documents: s.docs, details_found: s.items, checked: s.checked, right: s.right, wrong_value: s.wrongValue, should_not_be_listed: s.extra, missed: s.missed,
       accuracy: s.accuracy, completeness: s.completeness, documents_fully_right: s.exact, median_seconds: s.medianMs && s.medianMs / 1000,
+      named: s.nm, named_checked: s.nmChecked, named_right: s.nmRight, named_wrong: s.nmWrong, named_missed: s.nmMissed, named_accuracy: s.nmAccuracy, named_completeness: s.nmCompleteness,
       suspects: s.sus, suspects_checked: s.susChecked, suspects_reasonable: s.susAgree, suspects_already_stated: s.susStated,
       suspects_not_reasonable: s.susDisagree - s.susStated, suspects_missed: s.susMissed, suspects_reasonable_rate: s.susRate },
     by_kind: Object.fromEntries(GROUPS.filter(([g]) => s.by[g]).map(([g]) => [g, s.by[g]])),
@@ -2555,7 +2608,9 @@ function reportData(list) {
       suspects_complete: x.result.suspects_complete !== false, suspects_left_out: x.result.suspects_left_out || 0,
       suspects: suspectsOf(x.result).map((u, k) => { const m = x.review?.suspects?.[k]; return { ...u, check: SUS_CHECK(m).toLowerCase(), note: m?.note || undefined }; }),
       suspects_missed: (x.review?.missedSuspects || []).map((m) => ({ condition: m.condition, why: m.why || "" })),
-      stated_conditions: statedOf(x.result),
+      stated_conditions: statedOf(x.result).map((c, k) => { const m = x.review?.named?.[k]; return { ...c, check: NAMED_CHECK(m).toLowerCase(), wrong_because: namedWhy(m) || undefined, corrected: (m?.verdict === "wrong" && m.fix) || undefined, note: m?.note || undefined }; }),
+      stated_missed: (x.review?.missedNamed || []).map((m) => ({ condition: m.condition, where: m.where || "" })),
+      unread: unreadOf(x.result).map((u) => ({ kind: u.g, what: u.what, quote: u.quote })),
     })),
   };
 }
@@ -2571,6 +2626,8 @@ function reportMarkdown(list) {
     `| Shouldn't be listed | ${s.extra} | the document doesn't say it |`,
     `| Missed | ${s.missed} | added by the tester |`,
     `| Details checked | ${s.checked} of ${s.items} | details left unmarked count as not checked, and are left out of accuracy |`,
+    `| Named conditions right | ${pct(s.nmAccuracy)} | ${s.nmRight} of the ${s.nmChecked} named conditions checked were right (${s.nm} listed) |`,
+    `| Named conditions missed | ${s.nmMissed} | added by the tester |`,
     `| Suspects reasonable | ${pct(s.susRate)} | ${s.susAgree} of the ${s.susChecked} suspected conditions checked were reasonable to ask about (${s.sus} listed) |`,
     `| Suspects already stated | ${s.susStated} | the document states the diagnosis, so it isn't a suspect |`,
     `| Suspects not reasonable | ${s.susDisagree - s.susStated} | the evidence doesn't point to the condition |`,
@@ -2602,6 +2659,21 @@ function reportMarkdown(list) {
   if (missed.length) {
     out.push(`| Document | Kind | The detail | Where the document says it |`, `|---|---|---|---|`);
     missed.forEach(({ n, m }) => out.push(`| ${n} | ${GROUP[m.g][1]} | ${mdCell(inWords(m.g, m.v))} | ${mdCell(m.where)} |`));
+  } else out.push("None.");
+  const nmWrong = [], nmMissed = [];
+  list.forEach((x, i) => {
+    statedOf(x.result).forEach((c, k) => { const m = x.review?.named?.[k]; if (m?.verdict === "wrong") nmWrong.push({ n: i + 1, c, m }); });
+    for (const m of x.review?.missedNamed || []) nmMissed.push({ n: i + 1, m });
+  });
+  out.push("", `## Named conditions that are wrong (${nmWrong.length})`, "");
+  if (nmWrong.length) {
+    out.push(`| Document | Condition | What is wrong | Corrected | Tester's note | The words HIDE quoted |`, `|---|---|---|---|---|---|`);
+    nmWrong.forEach(({ n, c, m }) => out.push(`| ${n} | ${mdCell(c.condition)} | ${mdCell(namedWhy(m))} | ${mdCell(m.fix)} | ${mdCell(m.note)} | ${mdCell(c.quote)} |`));
+  } else out.push("None.");
+  out.push("", `## Named conditions HIDE missed (${nmMissed.length})`, "");
+  if (nmMissed.length) {
+    out.push(`| Document | Condition | Where the document says it |`, `|---|---|---|`);
+    nmMissed.forEach(({ n, m }) => out.push(`| ${n} | ${mdCell(m.condition)} | ${mdCell(m.where)} |`));
   } else out.push("None.");
   const sus = [], susMissed = [];
   list.forEach((x, i) => {
@@ -2639,6 +2711,7 @@ async function copySummary() {
   const text = `HIDE test: ${s.docs} document${s.docs === 1 ? "" : "s"} checked by ${settings.name || "me"}.\n`
     + `Accuracy ${pct(s.accuracy)} (${s.right} right, ${s.wrongValue} with a wrong value, ${s.extra} that shouldn't be listed), completeness ${pct(s.completeness)} (${s.missed} missed), `
     + `documents fully right ${pct(s.exactRate)}, details checked ${pct(s.checkedRate)}.`
+    + (s.nm || s.nmMissed ? `\nNamed conditions: ${s.nmRight} of ${s.nmChecked} checked were right (${s.nm} listed), ${s.nmMissed} missed.` : "")
     + (s.sus || s.susMissed ? `\nSuspected conditions: ${s.susAgree} of ${s.susChecked} checked were reasonable (${s.sus} listed), ${s.susStated} already stated in the document, ${s.susMissed} missed.` : "");
   try { await navigator.clipboard.writeText(text); toast("Summary copied: paste it into your email."); } catch { toast("Couldn't copy. Select the numbers and copy them by hand.", "err"); }
 }
@@ -2723,7 +2796,8 @@ document.addEventListener("click", async (e) => {
 });
 
 const hasChecks = (x) => !!x.review && (Object.keys(x.review.marks || {}).length > 0 || (x.review.missed || []).length > 0
-  || Object.keys(x.review.suspects || {}).length > 0 || (x.review.missedSuspects || []).length > 0);
+  || Object.keys(x.review.suspects || {}).length > 0 || (x.review.missedSuspects || []).length > 0
+  || Object.keys(x.review.named || {}).length > 0 || (x.review.missedNamed || []).length > 0);
 function dropItem(x) {
   x.state = "removed"; x.abort?.abort();
   docs = docs.filter((y) => y !== x);
@@ -2972,7 +3046,38 @@ function susCard(u, i, m) {
     <div class="sus-fix" ${v === "disagree" ? "" : "hidden"}>${v === "disagree" ? susFix(m) : ""}</div>
   </article>`;
 }
-/** The section of suspected conditions: HIDE's, the ones the reviewer added, and the form to add one. */
+function namedFix(m) {
+  return `<div class="fix-grid"><label>What is wrong?<select data-nc-why><option value="">Choose…</option>${Object.entries(NAMED_WHY).map(([k, t]) => `<option value="${k}" ${m?.why === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+    <label>The right condition, if there is one<input type="text" data-nc-fix value="${esc(m?.fix || "")}"></label></div>
+    <input type="text" data-nc-note placeholder="A note (optional)" aria-label="A note on this condition" value="${esc(m?.note || "")}">`;
+}
+function namedRow(c, i, m) {
+  const v = m?.verdict || "";
+  return `<div class="nmd ${v ? "v-" + v : ""}" data-nmd="${i}">
+    <button type="button" class="named quote-chip" data-q="${esc(c.quote || c.condition)}" title="Show where the document names it"><b>${esc(cap(c.condition))}</b><span>${c.quote ? "“" + esc(c.quote) + "”" : ""}</span></button>
+    <span class="seg verdict" role="group" aria-label="Does the document name this for the patient?">
+      <button type="button" data-nc="correct" title="Right" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
+      <button type="button" data-nc="wrong" title="Wrong" aria-label="Wrong" aria-pressed="${v === "wrong"}">${ICON_WRONG}</button></span>
+    <div class="nmd-fix" ${v === "wrong" ? "" : "hidden"}>${v === "wrong" ? namedFix(m) : ""}</div></div>`;
+}
+function setNamed(i, v) {
+  const marks = cur().review.named, prev = marks[i];
+  if (prev?.verdict === v) delete marks[i];  // pressing the chosen answer again unmarks it
+  else marks[i] = v === "wrong" ? { verdict: "wrong", why: prev?.why || "", fix: prev?.fix || "", note: prev?.note || "" } : { verdict: "correct" };
+  const row = $(`#result .nmd[data-nmd="${i}"]`), m = marks[i], now = m?.verdict || "";
+  row.className = "nmd " + (now ? "v-" + now : "");
+  $$("[data-nc]", row).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nc === now)));
+  const fix = $(".nmd-fix", row);
+  fix.hidden = now !== "wrong";
+  fix.innerHTML = now === "wrong" ? namedFix(m) : "";
+  if (now === "wrong") $("[data-nc-why]", row).focus();
+  changed();
+}
+const namedForm = () => `<b>Add a condition the document names that HIDE missed</b>
+  <div class="fix-grid"><label>Condition<input type="text" data-nm-new="condition"></label></div>
+  <input type="text" data-nm-new="where" placeholder="Where does the document say it? Paste or type the words" aria-label="Where the document says it">
+  <div class="row end"><button class="btn sm" type="button" data-nm-cancel>Cancel</button><button class="btn sm primary" type="button" data-nm-ok>Add to named conditions</button></div>`;
+/** The section of conditions: the ones the document names, and the suspected: HIDE's, the ones the reviewer added, and the form to add one. */
 function suspectSection(x) {
   const res = x.result, rv = x.review, list = suspectsOf(res);
   if (!Array.isArray(res.suspects)) return `<section class="grp" data-g="suspects"><div class="grp-head"><h3>Conditions</h3></div>
@@ -2980,13 +3085,17 @@ function suspectSection(x) {
   const added = rv.missedSuspects.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.why ? `<br><span class="sub">${esc(m.why)}</span>` : ""}</span>
     <button class="btn sm" type="button" data-unsus="${i}">Remove</button></li>`).join("");
   const named = statedOf(res);
+  const namedAdded = rv.missedNamed.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span>
+    <button class="btn sm" type="button" data-unnm="${i}">Remove</button></li>`).join("");
   return `<section class="grp" data-g="suspects">
-    <div class="grp-head"><h3>Conditions</h3><button class="add-link" type="button" data-sus-add>+ Add a suspect HIDE missed</button></div>
+    <div class="grp-head"><h3>Conditions</h3></div>
     ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking at the conditions in this document, so some may be missing.</div>' : ""}
-    <h4 class="sub-head">Named in the document <span>${named.length}</span></h4>
-    ${named.length ? `<div class="named-list">${named.map((c) => `<button type="button" class="named quote-chip" data-q="${esc(c.quote || c.condition)}" title="Show where the document names it"><b>${esc(cap(c.condition))}</b><span>${c.quote ? "“" + esc(c.quote) + "”" : ""}</span></button>`).join("")}</div>`
-      : '<p class="sub quiet-line">HIDE found no condition that this document names.</p>'}
-    <h4 class="sub-head">Suspected: not named, but the facts point to them <span>${list.length}</span></h4>
+    <h4 class="sub-head">Named in the document <span>${named.length}</span><button class="add-link" type="button" data-nm-add>+ Add one HIDE missed</button></h4>
+    ${named.length ? `<div class="named-list">${named.map((c, i) => namedRow(c, i, rv.named[i])).join("")}</div>`
+      : '<p class="sub quiet-line">HIDE found no condition that this document names. If it names one, add it.</p>'}
+    ${namedAdded ? `<ul class="item-list missed-list">${namedAdded}</ul>` : ""}
+    <div class="miss-form" id="named-form" hidden></div>
+    <h4 class="sub-head">Suspected: not named, but the facts point to them <span>${list.length}</span><button class="add-link" type="button" data-sus-add>+ Add one HIDE missed</button></h4>
     ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
     ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a named condition, or evidence that isn't in the document.</p>` : ""}
     ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
@@ -3034,8 +3143,9 @@ function jumpBar() {
   const x = cur(), nav = $("#result .jump");
   if (!x || !nav) return;
   const list = entries(x.result), marks = x.review.marks;
-  const sus = suspectsOf(x.result), sm = x.review.suspects || {}, sdone = sus.filter((_, i) => sm[i]).length;
-  nav.innerHTML = (Array.isArray(x.result.suspects) ? `<button type="button" data-jump="suspects" class="${sus.some((_, i) => sm[i]?.verdict === "disagree") ? "has-bad" : sus.length && sdone === sus.length ? "all-done" : ""}">Conditions <span class="count">${sdone}/${sus.length}</span></button>` : "") + GROUPS.map(([g, title]) => {
+  const sus = suspectsOf(x.result), sm = x.review.suspects || {}, nm = statedOf(x.result), nmm = x.review.named || {},
+    sdone = sus.filter((_, i) => sm[i]).length + nm.filter((_, i) => nmm[i]).length, stotal = sus.length + nm.length;
+  nav.innerHTML = (Array.isArray(x.result.suspects) ? `<button type="button" data-jump="suspects" class="${sus.some((_, i) => sm[i]?.verdict === "disagree") || nm.some((_, i) => nmm[i]?.verdict === "wrong") ? "has-bad" : stotal && sdone === stotal ? "all-done" : ""}">Conditions <span class="count">${sdone}/${stotal}</span></button>` : "") + GROUPS.map(([g, title]) => {
     const items = list.filter((e) => e.g === g);
     if (!items.length) return "";
     const done = items.filter((e) => marks[e.key]).length, bad = items.some((e) => marks[e.key]?.verdict === "wrong");
@@ -3061,6 +3171,13 @@ const notFoundRow = (l) => `<div class="nf" title="HIDE's model listed this, but
     <button class="add-link" type="button" data-add-missed="${l.g}" data-prefill="${esc(l.name)}">It's there: add it</button>
     ${l.quote ? `<span class="nf-quote">HIDE's words for it: “${esc(l.quote)}”</span>` : ""}</div>`;
 
+/** Something the document says by a name HIDE knows, but that HIDE put in none of its details. */
+const unreadRow = (u) => { const short = u.what.length <= 60 && !u.what.includes("|") ? u.what : "";
+  return `<div class="nf unread" title="HIDE knows this name and saw it in the document, but made no detail of it.">
+    <span class="nf-name">${esc(short || "A line of results")}</span><span class="nf-note">In the document, not read by HIDE</span>
+    <button class="add-link" type="button" data-add-missed="${u.g}" data-prefill="${esc(short)}" data-prewhere="${esc(u.quote)}">It belongs here: add it</button>
+    <button type="button" class="quote-chip" data-q="${esc(u.quote)}" title="Show this in the document">“${esc(u.quote)}”</button></div>`; };
+
 let active = 0;
 function renderResult() {
   const box = $("#result"), x = cur();
@@ -3071,23 +3188,25 @@ function renderResult() {
   if (fresh) setTimeout(() => box.classList.remove("enter"), 1000);
   const res = x.result, rv = (x.review ||= newReview()), list = entries(res), orig = hasOriginal(x);
   rv.suspects ||= {}; rv.missedSuspects ||= [];  // checks saved before suspects existed
+  rv.named ||= {}; rv.missedNamed ||= [];  // and before named conditions could be checked
   const warns = [
     res.complete === false ? "HIDE couldn't read part of this document to the end, so some details may be missing. Please look for missed details with extra care." : "",
     res.left_out_unquoted && !Array.isArray(res.left_out_details) ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. If one belongs here, add it as missed.` : "",
     x.ocrCut ? `${x.ocrCut} page${x.ocrCut === 1 ? " was" : "s were"} cut short when the scan was read, so the text may be missing lines. Check against the original.` : "",
   ].filter(Boolean);
   let n = 0;
-  const filled = [], empty = [], left = leftOf(res);
+  const filled = [], empty = [], left = leftOf(res), unread = unreadOf(res).filter((u) => !rv.missed.some((m) => m.where && m.where === u.quote && Object.values(m.v).some((v) => v && (u.what.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(u.what.toLowerCase())))));
   for (const [g, title] of GROUPS) {
     const items = list.filter((e) => e.g === g), missed = rv.missed.map((m, i) => [m, i]).filter(([m]) => m.g === g);
-    const lost = left.filter((l) => l.g === g);
-    if (!items.length && !missed.length && !lost.length) { empty.push([g, title]); continue; }
+    const lost = left.filter((l) => l.g === g), seen = unread.filter((u) => u.g === g);
+    if (!items.length && !missed.length && !lost.length && !seen.length) { empty.push([g, title]); continue; }
     filled.push(`<section class="grp" data-g="${g}">
       <div class="grp-head"><h3>${esc(title)} <span class="count">${items.length}</span></h3><button class="add-link" type="button" data-add-missed="${g}">+ Add one HIDE missed</button></div>
       ${items.length ? (() => { const cols = usedCols(g, items); return `<div class="tbl" style="--cols: ${gridOf(g, cols)}">
         <div class="tr th"><span>#</span>${cols.map(([, label]) => `<span>${esc(label)}</span>`).join("")}<span></span></div>
         ${items.map((e) => itemCard(e, n++, rv.marks[e.key], cols)).join("")}</div>`; })() : ""}
       ${lost.length ? `<div class="nf-list">${lost.map(notFoundRow).join("")}</div>` : ""}
+      ${seen.length ? `<div class="nf-list">${seen.map(unreadRow).join("")}</div>` : ""}
       ${missed.length ? `<ul class="item-list missed-list">${missed.map(([m, i]) => missedRow(m, i)).join("")}</ul>` : ""}
       <div class="miss-form" data-miss-form="${g}" hidden></div>
     </section>`);
@@ -3105,7 +3224,7 @@ function renderResult() {
     <div class="card">
       <header class="doc-head">${summaryLine(res) || "<h2>What HIDE found</h2>"}
         <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go."
-          : "Mark each detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p></header>
+          : "Mark each condition and detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p></header>
       ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="callout warn">${esc(w)}</div>`).join("")}</div>` : ""}
       ${list.length ? "" : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}<nav class="jump" aria-label="Jump to a kind of detail"></nav>
       ${suspectSection(x)}
@@ -3161,6 +3280,26 @@ $("#result").addEventListener("click", (e) => {
   if (e.target.closest("[data-reread]")) { rereadCurrent(); return; }
   const sv = e.target.closest("[data-sv]");
   if (sv) { setSus(+sv.closest(".sus").dataset.sus, sv.dataset.sv); return; }
+  const nc = e.target.closest("[data-nc]");
+  if (nc) { setNamed(+nc.closest(".nmd").dataset.nmd, nc.dataset.nc); return; }
+  if (e.target.closest("[data-nm-add]")) {
+    const form = $("#named-form");
+    form.hidden = !form.hidden;
+    form.innerHTML = form.hidden ? "" : namedForm();
+    if (!form.hidden) { $("[data-nm-new]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    return;
+  }
+  if (e.target.closest("[data-nm-cancel]")) { const f = $("#named-form"); f.hidden = true; f.innerHTML = ""; return; }
+  if (e.target.closest("[data-nm-ok]")) {
+    const condition = $('[data-nm-new="condition"]').value.trim(), where = $('[data-nm-new="where"]').value.trim();
+    if (!condition) { toast("Fill in the condition first.", "err"); $('[data-nm-new="condition"]').focus(); return; }
+    x.review.missedNamed.push({ condition, where });
+    changed(); keepScroll(renderResult);
+    toast("Added. Thank you: this is exactly what improves HIDE.");
+    return;
+  }
+  const unnm = e.target.closest("[data-unnm]");
+  if (unnm) { x.review.missedNamed.splice(+unnm.dataset.unnm, 1); changed(); keepScroll(renderResult); return; }
   if (e.target.closest("[data-sus-add]")) {
     const form = $("#sus-form");
     form.hidden = !form.hidden;
@@ -3192,6 +3331,7 @@ $("#result").addEventListener("click", (e) => {
     form.hidden = !form.hidden;
     form.innerHTML = form.hidden ? "" : missForm(g);
     if (!form.hidden && add.dataset.prefill) { const first = $("input[data-miss]", form); if (first) first.value = add.dataset.prefill; }
+    if (!form.hidden && add.dataset.prewhere) $("[data-miss-where]", form).value = add.dataset.prewhere;
     if (!form.hidden) { $(add.dataset.prefill ? "input[data-miss]:placeholder-shown, input[data-miss]" : "input[data-miss], select[data-miss]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     return;
   }
@@ -3215,6 +3355,16 @@ $("#result").addEventListener("input", (e) => {
   const x = cur();
   if (!x) return;
   if (e.target.id === "comment") { x.review.comment = e.target.value; changed(); return; }
+  const nr = e.target.closest(".nmd");
+  if (nr) {
+    const m = x.review.named[nr.dataset.nmd];
+    if (!m || m.verdict !== "wrong") return;
+    if (e.target.matches("[data-nc-why]")) m.why = e.target.value;
+    else if (e.target.matches("[data-nc-fix]")) m.fix = e.target.value.trim();
+    else if (e.target.matches("[data-nc-note]")) m.note = e.target.value;
+    changed();
+    return;
+  }
   const sc = e.target.closest(".sus");
   if (sc) {
     const m = x.review.suspects[sc.dataset.sus];
@@ -3239,7 +3389,8 @@ $("#result").addEventListener("input", (e) => {
 });
 $("#result").addEventListener("keydown", (e) => {  // Enter in a "missed" form adds it
   if (e.key === "Enter" && e.target.matches("[data-sus-new]")) { e.preventDefault(); e.stopPropagation(); $("[data-sus-ok]").click(); return; }
-  if (e.key === "Enter" && e.target.matches(".sus-note")) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.key === "Enter" && e.target.matches("[data-nm-new]")) { e.preventDefault(); e.stopPropagation(); $("[data-nm-ok]").click(); return; }
+  if (e.key === "Enter" && e.target.matches(".sus-note, [data-nc-fix], [data-nc-note]")) { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === "Enter" && e.target.matches("[data-miss], [data-miss-where]")) { e.preventDefault(); e.stopPropagation(); $("[data-miss-add]", e.target.closest(".miss-form")).click(); }
 });
 function setActive(i, scroll = true, show = scroll) {
@@ -3287,13 +3438,14 @@ function tallyBar() {
   const t = tally(x), left = t.items - t.checked, bad = t.wrongValue + t.extra;
   const susLeft = t.sus - t.susChecked;
   $("#tally").innerHTML = `<b>${t.checked} of ${t.items}</b> detail${t.items === 1 ? "" : "s"} checked${bad ? ` · <span style="color:var(--critical)">${bad} wrong</span>` : ""}${t.missed ? ` · <span style="color:var(--warning)">${t.missed} added</span>` : ""}${left && t.checked ? ` · ${left} not checked` : ""}`
+    + (t.nm || t.nmMissed ? ` · <b>${t.nmChecked} of ${t.nm}</b> named condition${t.nm === 1 ? "" : "s"} checked${t.nmWrong ? ` · <span style="color:var(--critical)">${t.nmWrong} wrong</span>` : ""}${t.nmMissed ? ` · <span style="color:var(--warning)">${t.nmMissed} added</span>` : ""}` : "")
     + (t.sus || t.susMissed ? ` · <b>${t.susChecked} of ${t.sus}</b> suspect${t.sus === 1 ? "" : "s"} checked${t.susDisagree ? ` · <span style="color:var(--critical)">${t.susDisagree} not reasonable</span>` : ""}${t.susMissed ? ` · <span style="color:var(--warning)">${t.susMissed} added</span>` : ""}` : "");
   $("#finish").textContent = x.state === "done" ? "Close this document" : nextReady(x) ? "Finish and go to the next document" : "Finish this document";
   $("#mark-rest").hidden = !left;
   $("#discard").hidden = !hasChecks(x);
   $("#actionbar").hidden = $("#tab-review").hidden;
-  $("#review-fill").style.width = (t.items + t.sus ? Math.min(100, (t.checked + t.susChecked) / (t.items + t.sus) * 100) : 100) + "%";
-  $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus > 0 && !left && !susLeft);
+  $("#review-fill").style.width = (t.items + t.sus + t.nm ? Math.min(100, (t.checked + t.susChecked + t.nmChecked) / (t.items + t.sus + t.nm) * 100) : 100) + "%";
+  $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus + t.nm > 0 && !left && !susLeft && t.nmChecked === t.nm);
   jumpBar();
 }
 $("#discard").onclick = async () => {
@@ -3315,6 +3467,17 @@ $("#finish").onclick = () => {
     const i = list.findIndex((e) => e.key === key);
     toast(`Detail ${i + 1} is marked wrong. Type the right value, tick "shouldn't be listed", or say what is wrong.`, "err");
     setActive(i); $$("#result .it")[i]?.querySelector("[data-fix]")?.focus();
+    return;
+  }
+  if ($("#named-form") && !$("#named-form").hidden && $$("[data-nm-new]").some((i) => i.value.trim())) {
+    toast("You started adding a named condition. Press its Add button, or Cancel, before finishing.", "err"); $("#named-form").scrollIntoView({ block: "center", behavior: "smooth" }); return;
+  }
+  for (const [i, m] of Object.entries(x.review.named || {})) {
+    const need = m.verdict !== "wrong" ? "" : !m.why ? "Choose what is wrong with it." : m.why === "name" && !m.fix ? "Type the right condition." : m.why === "other" && !m.fix && !(m.note || "").trim() ? "Say what is wrong in the note." : "";
+    if (!need) continue;
+    const row = $(`#result .nmd[data-nmd="${i}"]`);
+    toast(`“${cap(statedOf(x.result)[i]?.condition || "A condition")}” is marked wrong. ${need}`, "err");
+    row?.scrollIntoView({ block: "center", behavior: "smooth" }); $(!m.why ? "[data-nc-why]" : m.why === "name" ? "[data-nc-fix]" : "[data-nc-note]", row)?.focus();
     return;
   }
   if ($("#sus-form") && !$("#sus-form").hidden && $$("[data-sus-new]").some((i) => i.value.trim())) {
@@ -3350,6 +3513,7 @@ function renderScores() {
   $("#metrics").innerHTML = `
     <div class="tile"><div class="l">Accuracy</div><div class="v">${pct(s.accuracy)}</div><div class="n">${s.right} right · ${s.wrongValue + s.extra} wrong</div></div>
     <div class="tile"><div class="l">Completeness</div><div class="v">${pct(s.completeness)}</div><div class="n">${s.missed} missed</div></div>
+    ${s.nm || s.nmMissed ? `<div class="tile"><div class="l">Named conditions right</div><div class="v">${pct(s.nmAccuracy)}</div><div class="n">${s.nmRight} of ${s.nmChecked} checked${s.nmMissed ? ` · ${s.nmMissed} missed` : ""}</div></div>` : ""}
     ${s.sus || s.susMissed ? `<div class="tile"><div class="l">Suspects reasonable</div><div class="v">${pct(s.susRate)}</div><div class="n">${s.susAgree} of ${s.susChecked} checked${s.susMissed ? ` · ${s.susMissed} missed` : ""}</div></div>` : ""}
     <div class="tile"><div class="l">Documents fully right</div><div class="v">${pct(s.exactRate)}</div><div class="n">${s.exact} of ${s.docs} document${s.docs === 1 ? "" : "s"}</div></div>
     <div class="tile"><div class="l">Details checked</div><div class="v">${pct(s.checkedRate)}</div><div class="n">${s.checked} of ${s.items}${s.items - s.checked ? ` · ${s.items - s.checked} not checked` : ""}</div></div>`;
