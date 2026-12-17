@@ -1030,7 +1030,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.4.1", build: "372b79ad7d48" };
+const APP = { version: "1.4.2", build: "42190d7e3e57" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -3130,7 +3130,7 @@ function suspectSection(x) {
   <section class="grp sus-sec" data-g="suspected">
     <div class="grp-head"><h3>Suspected conditions <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-sus-add>+ Add one HIDE missed</button></div>
     <p class="sus-intro"><b>These are questions, not diagnoses.</b> The document never names these conditions, but a medicine, a result or a finding in it points to them. HIDE raises them so a clinician can decide.
-      Mark one <b>Reasonable</b> if the evidence is good enough to ask the provider about it, even if you aren't sure the patient has it. <b>Strong evidence</b> means at least two facts of different kinds, such as a medicine and a lab result; anything less is <b>moderate</b>.</p>
+      Mark one <b>Reasonable</b> if the evidence is good enough to ask the provider about it, even if you aren't sure the patient has it. <b>Strong evidence</b> means at least two facts of different kinds, such as a medicine and a lab result; anything less is <b>moderate</b>. Signs with many other causes, such as using a cane, are shown but don't count.</p>
     ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
     ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a named condition, or evidence that isn't in the document.</p>` : ""}
     ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
