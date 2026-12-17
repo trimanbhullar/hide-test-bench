@@ -21,12 +21,13 @@
     --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
     --brand: "Space Grotesk", "Inter", system-ui, sans-serif;
-    --rigel: #7aa2ff; --betelgeuse: #ff8a5c;
+    /* HIDE's buttons and highlights are violet, so it can't be taken for the ICD-10 coder's bench (blue and orange) */
+    --rigel: #bd93ff; --betelgeuse: #f07fd0;
     --page: #0a0a0b; --page-glow: rgba(255, 255, 255, .025);
     --surface: #131314; --surface-2: #19191b; --surface-3: #252528;
     --text: #ececee; --text-2: #a8a8af; --muted: #84848b;
     --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .15); --highlight: rgba(255, 255, 255, .035);
-    --accent: #7aa2ff; --accent-hover: #94b4ff; --on-accent: #08112b; --accent-wash: rgba(122, 162, 255, .12);
+    --accent: #bd93ff; --accent-hover: #cdadff; --on-accent: #1a0b33; --accent-wash: rgba(189, 147, 255, .13);
     --good: #4cc38a; --good-wash: rgba(76, 195, 138, .12);
     --warning: #e8b04a; --warn-wash: rgba(232, 176, 74, .09); --warn-line: rgba(232, 176, 74, .35);
     --critical: #f07a74; --crit-wash: rgba(240, 122, 116, .10);
@@ -35,12 +36,12 @@
   }
   html[data-theme="light"] {
     color-scheme: light;
-    --rigel: #2f5bd3; --betelgeuse: #f0743e;
-    --page: #f5f6f9; --page-glow: rgba(47, 91, 211, .07);
+    --rigel: #7138d1; --betelgeuse: #cf3fa6;
+    --page: #f5f6f9; --page-glow: rgba(113, 56, 209, .07);
     --surface: #ffffff; --surface-2: #f2f4f8; --surface-3: #e3e7ef;
     --text: #141a26; --text-2: #4d5668; --muted: #687083;
     --border: rgba(20, 30, 55, .10); --border-strong: rgba(20, 30, 55, .20); --highlight: transparent;
-    --accent: #2f5bd3; --accent-hover: #2650c0; --on-accent: #ffffff; --accent-wash: rgba(47, 91, 211, .08);
+    --accent: #7138d1; --accent-hover: #602bb8; --on-accent: #ffffff; --accent-wash: rgba(113, 56, 209, .08);
     --good: #1d8a57; --good-wash: rgba(29, 138, 87, .10);
     --warning: #b4740f; --warn-wash: #fdf6e7; --warn-line: #f0d39a;
     --critical: #c8433e; --crit-wash: #fdf0ef;
@@ -706,6 +707,16 @@
   #result .it .more > :last-child:not([hidden]) { margin-bottom: 0; }
   #result .grp[data-g="visit"] .it .c.first::first-letter { text-transform: uppercase; }
   #result .it .more button.quote, #result .sus button.quote { border-left: 0; border-radius: 8px; background: var(--surface); }
+  /* suspected conditions: a section that can't be taken for the named ones */
+  #result .sus-sec { border: 1.5px solid color-mix(in srgb, var(--warning) 55%, transparent); border-radius: 16px; padding: 18px; margin: 26px 0; background: color-mix(in srgb, var(--warning) 6%, transparent); }
+  #result .sus-sec .grp-head h3 { font-size: 22px; color: var(--warning); }
+  #result .sus-sec .sus-intro { margin: 4px 0 16px; font-size: 15.5px; line-height: 1.55; color: var(--text); }
+  #result .sus-sec .sus-top h4 { font-size: 20px; }
+  #result .sus-sec .strength { font-size: 13px; padding: 3px 10px; border-radius: 99px; background: var(--surface-3); color: var(--text); }
+  #result .sus-sec .strength.strong { background: var(--warn-wash); color: var(--warning); }
+  #result .sus-sec .sus-why { margin: 0 0 4px; font-size: 16px; line-height: 1.5; color: var(--text); }
+  #result .sus-label { margin: 14px 0 4px; font-size: 13.5px; font-weight: 600; color: var(--text-2); } .sus-label span { font-weight: 400; }
+  #result .sus-sec .sus-top .seg.verdict button { font-size: 14.5px; padding: 8px 16px; }
   #result .sub-head { display: flex; gap: 8px; margin: 20px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   #result .sub-head .add-link { margin-left: auto; text-transform: none; letter-spacing: 0; }
   #result .grp-head + .sub-head { margin-top: 4px; }
@@ -746,6 +757,13 @@
   .nf:first-child { border-top: 0; }
   .nf-name { font-size: 15.5px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
   .nf-note { font-size: 14px; color: var(--muted); }
+  .nf .lo-do { display: flex; flex-wrap: nowrap; gap: 6px; border: 0; background: none; padding: 0; }
+  #result .nf .lo-do button { border: 0; border-radius: 99px; background: var(--surface-3); color: var(--text-2); padding: 6px 14px; font-size: 13.5px; box-shadow: none; flex: none; }
+  #result .nf .lo-do button:hover:not(:disabled) { color: var(--text); }
+  #result .nf .lo-do button[data-lo-do="add"][aria-pressed="true"] { background: var(--good); color: #fff; opacity: 1; }
+  #result .nf .lo-do button[data-lo-do="reject"][aria-pressed="true"] { background: var(--critical); color: #fff; }
+  .nf.v-rejected .nf-name { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .lo-why { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; font-size: 13.5px; color: var(--text-2); } .lo-why select { width: auto; min-height: 36px; padding: 6px 10px; font-size: 14px; }
   .nf button.quote-chip { grid-column: 1 / -1; justify-self: start; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13.5px; color: var(--text-2); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   .nf button.quote-chip:hover { text-decoration: underline; }
   .nf-quote { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
@@ -763,7 +781,7 @@
     #result .it .more { padding-left: 46px; }
     #result .sus-top .seg.verdict { flex: none; } #result .sus-top .seg.verdict button { flex: none; }
     .nf { grid-template-columns: minmax(0, 1fr) auto; } .nf-note { grid-column: 1; }
-    .nf .add-link { grid-column: 2; grid-row: 1 / span 2; }
+    .nf .add-link, .nf .lo-do { grid-column: 2; grid-row: 1 / span 2; }
   }
   /* ---------- About Orion: the "Powered by Orion" footer button and the About panel it opens.
      Required in every Orion app (ORION-DESIGN.md §2a). The panel is always Night, whatever the app's mode. */
@@ -837,7 +855,7 @@
   <div class="wrap">
     <header>
       <div class="brand">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="#0d0d0e" stroke="#2f2f34" stroke-width="2"/><path d="M13 13h17l8 8v30H13z" fill="none" stroke="#8cb9ff" stroke-width="4" stroke-linejoin="round"/><path d="M20 28h10M20 44h8" stroke="#8cb9ff" stroke-width="3.5" stroke-linecap="round" opacity=".7"/><path d="M20 36h28" stroke="#f0a04b" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="36" r="5.5" fill="#f0a04b"/></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="#6d3fd0" stroke="#8f66e6" stroke-width="2"/><path d="M13 13h17l8 8v30H13z" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/><path d="M20 28h10M20 44h8" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity=".7"/><path d="M20 36h28" stroke="#ffb3e6" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="36" r="5.5" fill="#ffb3e6"/></svg>
         <div><div class="wm">HIDE</div><div class="pg">Test bench</div></div>
       </div>
       <div class="head-right">
@@ -994,7 +1012,7 @@
     <div class="od-mark" data-mark><svg class="orion draw" viewBox="-4 -4 108 108" aria-hidden="true"><line x1="24" y1="20" x2="48" y2="8" style="animation-delay:0.05s"/><line x1="48" y1="8" x2="72" y2="24" style="animation-delay:0.12s"/><line x1="24" y1="20" x2="42" y2="56" style="animation-delay:0.19s"/><line x1="72" y1="24" x2="58" y2="50" style="animation-delay:0.26s"/><line x1="42" y1="56" x2="50" y2="53" style="animation-delay:0.33s"/><line x1="50" y1="53" x2="58" y2="50" style="animation-delay:0.40s"/><line x1="42" y1="56" x2="30" y2="88" style="animation-delay:0.47s"/><line x1="58" y1="50" x2="76" y2="84" style="animation-delay:0.54s"/><circle class="glow" cx="48" cy="8" r="3.8" style="animation-delay:0.35s"/><circle cx="48" cy="8" r="1.6" style="animation-delay:0.35s"/><circle class="glow betelgeuse" cx="24" cy="20" r="8.2" style="animation-delay:0.41s"/><circle class="betelgeuse" cx="24" cy="20" r="3.4" style="animation-delay:0.41s"/><circle class="glow" cx="72" cy="24" r="5.8" style="animation-delay:0.47s"/><circle cx="72" cy="24" r="2.4" style="animation-delay:0.47s"/><circle class="glow" cx="58" cy="50" r="4.8" style="animation-delay:0.53s"/><circle cx="58" cy="50" r="2" style="animation-delay:0.53s"/><circle class="glow" cx="50" cy="53" r="5.3" style="animation-delay:0.59s"/><circle cx="50" cy="53" r="2.2" style="animation-delay:0.59s"/><circle class="glow" cx="42" cy="56" r="5.0" style="animation-delay:0.65s"/><circle cx="42" cy="56" r="2.1" style="animation-delay:0.65s"/><circle class="glow" cx="30" cy="88" r="5.5" style="animation-delay:0.71s"/><circle cx="30" cy="88" r="2.3" style="animation-delay:0.71s"/><circle class="glow rigel" cx="76" cy="84" r="7.4" style="animation-delay:0.77s"/><circle class="rigel" cx="76" cy="84" r="3.1" style="animation-delay:0.77s"/></svg></div>
     <div class="od-word" id="od-word">ORION</div>
     <div class="od-product">
-      <div class="od-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="#0d0d0e" stroke="#2f2f34" stroke-width="2"/><path d="M13 13h17l8 8v30H13z" fill="none" stroke="#8cb9ff" stroke-width="4" stroke-linejoin="round"/><path d="M20 28h10M20 44h8" stroke="#8cb9ff" stroke-width="3.5" stroke-linecap="round" opacity=".7"/><path d="M20 36h28" stroke="#f0a04b" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="36" r="5.5" fill="#f0a04b"/></svg><span>HIDE</span></div>
+      <div class="od-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="#6d3fd0" stroke="#8f66e6" stroke-width="2"/><path d="M13 13h17l8 8v30H13z" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/><path d="M20 28h10M20 44h8" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity=".7"/><path d="M20 36h28" stroke="#ffb3e6" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="36" r="5.5" fill="#ffb3e6"/></svg><span>HIDE</span></div>
       <dl class="od-facts">
         <div><dt>Made by</dt><dd>Triman Bhullar</dd></div>
         <div><dt>Version</dt><dd data-od-version>–</dd></div>
@@ -1012,7 +1030,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "1.4.0", build: "d03360dd1d2f" };
+const APP = { version: "1.4.1", build: "372b79ad7d48" };
 const MODEL = "hide-extractor";
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1846,7 +1864,7 @@ async function extractItem(item) {
   } finally { clearTimeout(limit); item.abort = null; }
 }
 
-const newReview = () => ({ marks: {}, missed: [], suspects: {}, missedSuspects: [], named: {}, missedNamed: [], comment: "" });
+const newReview = () => ({ marks: {}, missed: [], suspects: {}, missedSuspects: [], named: {}, missedNamed: [], leftOut: {}, comment: "" });
 function openItem(item, go = true) {
   if (!item?.result) return;
   item.review ||= newReview();
@@ -2399,7 +2417,9 @@ const fixWords = (e, m) => Object.entries(m?.fix || {}).map(([c, to]) => `${(GRO
 function tally(x) {
   const zero = () => ({ items: 0, checked: 0, right: 0, wrongValue: 0, extra: 0, missed: 0 });
   const t = { ...zero(), by: {}, sus: 0, susChecked: 0, susAgree: 0, susStated: 0, susDisagree: 0, susMissed: (x.review?.missedSuspects || []).length,
-    nm: 0, nmChecked: 0, nmRight: 0, nmWrong: 0, nmMissed: (x.review?.missedNamed || []).length };
+    nm: 0, nmChecked: 0, nmRight: 0, nmWrong: 0, nmMissed: (x.review?.missedNamed || []).length,
+    lo: 0, loAdded: 0, loRejected: 0 };
+  for (const l of leftOf(x.result)) { const m = x.review?.leftOut?.[l.i]; t.lo++; if (m) t[m.verdict === "added" ? "loAdded" : "loRejected"]++; }
   const by = (g) => (t.by[g] ||= zero());
   suspectsOf(x.result).forEach((_, i) => {
     const m = x.review?.suspects?.[i];
@@ -2429,7 +2449,7 @@ function tally(x) {
 /** HIDE's suspected conditions for a document: [{ condition, strength, why, evidence: [{ quote, kind }] }]. */
 function suspectsOf(res) {
   return (Array.isArray(res?.suspects) ? res.suspects : []).filter((u) => u && typeof u === "object" && typeof u.condition === "string")
-    .map((u) => ({ condition: u.condition, strength: u.strength === "strong" ? "strong" : "moderate", why: String(u.why || ""),
+    .map((u) => ({ condition: u.condition, strength: u.strength === "strong" ? "strong" : "moderate", why: String(u.why || ""), source: String(u.source || ""),
       evidence: (Array.isArray(u.evidence) ? u.evidence : []).filter((e) => e && typeof e.quote === "string").map((e) => ({ quote: e.quote, kind: String(e.kind || "other") })) }));
 }
 /** The conditions the document names itself, as HIDE saw them: [{ condition, quote }]. Never suspects. */
@@ -2447,7 +2467,7 @@ const unreadOf = (res) => (Array.isArray(res?.unread) ? res.unread : []).filter(
   // the same words once: the longest ("atorvastatin 20 mg"), and a colonoscopy as a procedure, not as imaging too
   .filter((u, i, all) => !all.some((o, k) => k !== i && o.quote === u.quote && o.what.toLowerCase().includes(u.what.toLowerCase())
     && (o.what.length > u.what.length || (o.g === u.g ? k < i : o.g === "procedures" || (u.g !== "procedures" && k < i)))));
-const SUS_KEYS = ["nm", "nmChecked", "nmRight", "nmWrong", "nmMissed", "sus", "susChecked", "susAgree", "susStated", "susDisagree", "susMissed"];
+const SUS_KEYS = ["lo", "loAdded", "loRejected", "nm", "nmChecked", "nmRight", "nmWrong", "nmMissed", "sus", "susChecked", "susAgree", "susStated", "susDisagree", "susMissed"];
 const KEYS = ["items", "checked", "right", "wrongValue", "extra", "missed"];
 const rates = (s) => {
   s.accuracy = ratio(s.right, s.checked);
@@ -2521,18 +2541,19 @@ async function exportXlsx() {
         m ? SUS_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.note || ""]); });
     for (const m of x.review?.missedSuspects || []) susRows.push([name, patient, m.condition, "", "", m.why || "", "Reviewer", "Added (missed by HIDE)", ""]);
   }
-  const namedRows = [], unreadRows = [];
+  const namedRows = [], unreadRows = [], leftRows = [];
   for (const x of docs) {
     if (!x.result) continue;
     const name = docName(x), patient = val(x, "patient", "name"), done = x.state === "done";
     statedOf(x.result).forEach((c, k) => { const m = x.review?.named?.[k];
       namedRows.push([name, patient, c.condition, c.quote, "HIDE", m ? NAMED_CHECK(m) : done ? "Not checked" : "Not reviewed yet", namedWhy(m), m?.verdict === "wrong" ? m.fix || "" : "", m?.note || ""]); });
     for (const m of x.review?.missedNamed || []) namedRows.push([name, patient, m.condition, m.where || "", "Reviewer", "Added (missed by HIDE)", "", "", ""]);
+    for (const l of leftOf(x.result)) { const m = x.review?.leftOut?.[l.i]; leftRows.push([name, patient, GROUP[l.g][1], inWords(l.g, l.v), l.quote, LEFT_CHECK(m), m?.verdict === "rejected" ? LEFT_WHY[m.why] || "" : ""]); }
     for (const u of unreadOf(x.result)) unreadRows.push([name, patient, GROUP[u.g][1], u.what, u.quote]);
   }
   const s = totals(finished());
   const kindRows = GROUPS.filter(([g]) => s.by[g]).map(([g, title]) => { const b = s.by[g]; return [title, b.items, b.checked, b.right, b.wrongValue, b.extra, b.missed, b.accuracy == null ? "" : pct(b.accuracy), b.completeness == null ? "" : pct(b.completeness)]; });
-  const MARK = { Reasonable: "good", "Not reasonable": "bad", "Already stated in the document": "bad", Right: "good", Wrong: "bad", "Wrong value": "bad", "Shouldn't be listed": "bad", "Not checked": "warn", "Not reviewed yet": "warn", "Added (missed by HIDE)": "warn",
+  const MARK = { Reasonable: "good", "Not reasonable": "bad", "Already stated in the document": "bad", Right: "good", Wrong: "bad", "Wrong value": "bad", "Shouldn't be listed": "bad", "Not checked": "warn", "Not reviewed yet": "warn", "Added (missed by HIDE)": "warn", "Added by the reviewer": "warn", Rejected: "good", "Not decided": "warn",
     Reviewed: "good", "Ready to review": "warn", "Part couldn't be read": "warn" };
   const markBy = (...cols) => (r, j) => (cols.includes(j) ? MARK[r[j]] || (/^Problem/.test(r[j]) ? "bad" : null) : null);
   const D = { h: "Document", w: 40, rep: true, keep: true };
@@ -2551,6 +2572,7 @@ async function exportXlsx() {
       ["Documents", "One row per document: the patient and the visit as HIDE read them, its status and its counts."],
       ["Medical details", "One row per detail: what HIDE found, the reviewer's check, and what the reviewer corrected. Details the reviewer added have rows too."],
       ["Named conditions", "One row per condition HIDE says the document names, the document's words, and the reviewer's check. Conditions the reviewer added have rows too."],
+      ["Left out by HIDE", "Details HIDE left out because their words weren't in the document or didn't say it, and whether the reviewer added or rejected each."],
       ["Found, not read", "Words in the document that HIDE knows as a drug, test, procedure and so on, but that are in none of its details."],
       ["Suspected conditions", "One row per condition HIDE suspected: why, the document's words it rests on, and the reviewer's check. Conditions the reviewer added have rows too."],
       ["By kind of detail", "The reviewed documents' counts and scores for each kind: labs, medications, vitals and the rest."], ["", ""],
@@ -2572,6 +2594,8 @@ async function exportXlsx() {
     { name: "Named conditions", rows: namedRows, group: (r) => r[0], mark: markBy(5),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Condition", w: 34, keep: true }, { h: "The document's words", w: 50, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true },
         { h: "What is wrong", w: 34, kind: "long" }, { h: "Corrected", w: 30 }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+    { name: "Left out by HIDE", rows: leftRows, group: (r) => r[0], mark: markBy(5),
+      cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "What HIDE's model gave", w: 44, kind: "long", keep: true }, { h: "The words it gave for it", w: 50, kind: "long", keep: true }, { h: "Decision", w: 22, keep: true }, { h: "Why rejected", w: 30 }] },
     { name: "Found, not read", rows: unreadRows, group: (r) => r[0],
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "What", w: 34, keep: true }, { h: "The document's words", w: 60, kind: "long", keep: true }] },
     { name: "Suspected conditions", rows: susRows, group: (r) => r[0], mark: markBy(7),
@@ -2610,6 +2634,7 @@ function reportData(list) {
       suspects_missed: (x.review?.missedSuspects || []).map((m) => ({ condition: m.condition, why: m.why || "" })),
       stated_conditions: statedOf(x.result).map((c, k) => { const m = x.review?.named?.[k]; return { ...c, check: NAMED_CHECK(m).toLowerCase(), wrong_because: namedWhy(m) || undefined, corrected: (m?.verdict === "wrong" && m.fix) || undefined, note: m?.note || undefined }; }),
       stated_missed: (x.review?.missedNamed || []).map((m) => ({ condition: m.condition, where: m.where || "" })),
+      left_out: leftOf(x.result).map((l) => { const m = x.review?.leftOut?.[l.i]; return { kind: l.g, ...l.v, quote: l.quote, left_out_because: l.why || undefined, decision: LEFT_CHECK(m).toLowerCase(), rejected_because: m?.verdict === "rejected" ? LEFT_WHY[m.why] : undefined }; }),
       unread: unreadOf(x.result).map((u) => ({ kind: u.g, what: u.what, quote: u.quote })),
     })),
   };
@@ -2628,6 +2653,7 @@ function reportMarkdown(list) {
     `| Details checked | ${s.checked} of ${s.items} | details left unmarked count as not checked, and are left out of accuracy |`,
     `| Named conditions right | ${pct(s.nmAccuracy)} | ${s.nmRight} of the ${s.nmChecked} named conditions checked were right (${s.nm} listed) |`,
     `| Named conditions missed | ${s.nmMissed} | added by the tester |`,
+    `| Left-out details | ${s.loAdded} added, ${s.loRejected} rejected | of the ${s.lo} HIDE left out because their words weren't in the document or didn't say it |`,
     `| Suspects reasonable | ${pct(s.susRate)} | ${s.susAgree} of the ${s.susChecked} suspected conditions checked were reasonable to ask about (${s.sus} listed) |`,
     `| Suspects already stated | ${s.susStated} | the document states the diagnosis, so it isn't a suspect |`,
     `| Suspects not reasonable | ${s.susDisagree - s.susStated} | the evidence doesn't point to the condition |`,
@@ -2797,7 +2823,8 @@ document.addEventListener("click", async (e) => {
 
 const hasChecks = (x) => !!x.review && (Object.keys(x.review.marks || {}).length > 0 || (x.review.missed || []).length > 0
   || Object.keys(x.review.suspects || {}).length > 0 || (x.review.missedSuspects || []).length > 0
-  || Object.keys(x.review.named || {}).length > 0 || (x.review.missedNamed || []).length > 0);
+  || Object.keys(x.review.named || {}).length > 0 || (x.review.missedNamed || []).length > 0
+  || Object.keys(x.review.leftOut || {}).length > 0);
 function dropItem(x) {
   x.state = "removed"; x.abort?.abort();
   docs = docs.filter((y) => y !== x);
@@ -3032,6 +3059,9 @@ function susFix(m) {
   return `<label class="tick"><input type="checkbox" data-sus-stated ${m?.stated ? "checked" : ""}><span>The document already states this as a diagnosis</span></label>
     <input type="text" class="sus-note" placeholder="Why isn't it reasonable? (a few words)" aria-label="Why it isn't reasonable" value="${esc(m?.note || "")}">`;
 }
+/** How HIDE reached a suspect, in plain words. An older HIDE doesn't say. */
+const SUS_SOURCE = { rule: "HIDE's fixed medical rules (which drug treats what, and the cut-offs for results).", model: "The AI model's reading of the document. No fixed rule backs it, so look at it with more care.",
+  "rule+model": "Both HIDE's fixed medical rules and the AI model's reading of the document." };
 function susCard(u, i, m) {
   const v = m?.verdict || "";
   return `<article class="sus ${v ? "v-" + v : ""}" data-sus="${i}">
@@ -3041,8 +3071,10 @@ function susCard(u, i, m) {
         <button type="button" data-sv="agree" aria-pressed="${v === "agree"}">Reasonable</button>
         <button type="button" data-sv="disagree" aria-pressed="${v === "disagree"}">Not reasonable</button>
       </span></div>
-    ${u.why ? `<p class="sus-why">${esc(u.why)}</p>` : ""}
+    ${u.why ? `<p class="sus-label">Why HIDE suspects it</p><p class="sus-why">${esc(u.why)}</p>` : ""}
+    ${u.evidence.length ? `<p class="sus-label">What in the document points to it <span>(click to see it)</span></p>` : ""}
     ${u.evidence.map((e) => `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}"><span class="kind">${esc(KIND_WORD[e.kind] || "Other")}</span><span>${esc(e.quote)}</span></button>`).join("")}
+    ${SUS_SOURCE[u.source] ? `<p class="sus-label">Who worked it out</p><p class="sus-why">${esc(SUS_SOURCE[u.source])}</p>` : ""}
     <div class="sus-fix" ${v === "disagree" ? "" : "hidden"}>${v === "disagree" ? susFix(m) : ""}</div>
   </article>`;
 }
@@ -3088,14 +3120,17 @@ function suspectSection(x) {
   const namedAdded = rv.missedNamed.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span>
     <button class="btn sm" type="button" data-unnm="${i}">Remove</button></li>`).join("");
   return `<section class="grp" data-g="suspects">
-    <div class="grp-head"><h3>Conditions</h3></div>
+    <div class="grp-head"><h3>Conditions named in the document <span class="count">${named.length}</span></h3><button class="add-link" type="button" data-nm-add>+ Add one HIDE missed</button></div>
     ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking at the conditions in this document, so some may be missing.</div>' : ""}
-    <h4 class="sub-head">Named in the document <span>${named.length}</span><button class="add-link" type="button" data-nm-add>+ Add one HIDE missed</button></h4>
     ${named.length ? `<div class="named-list">${named.map((c, i) => namedRow(c, i, rv.named[i])).join("")}</div>`
       : '<p class="sub quiet-line">HIDE found no condition that this document names. If it names one, add it.</p>'}
     ${namedAdded ? `<ul class="item-list missed-list">${namedAdded}</ul>` : ""}
     <div class="miss-form" id="named-form" hidden></div>
-    <h4 class="sub-head">Suspected: not named, but the facts point to them <span>${list.length}</span><button class="add-link" type="button" data-sus-add>+ Add one HIDE missed</button></h4>
+  </section>
+  <section class="grp sus-sec" data-g="suspected">
+    <div class="grp-head"><h3>Suspected conditions <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-sus-add>+ Add one HIDE missed</button></div>
+    <p class="sus-intro"><b>These are questions, not diagnoses.</b> The document never names these conditions, but a medicine, a result or a finding in it points to them. HIDE raises them so a clinician can decide.
+      Mark one <b>Reasonable</b> if the evidence is good enough to ask the provider about it, even if you aren't sure the patient has it. <b>Strong evidence</b> means at least two facts of different kinds, such as a medicine and a lab result; anything less is <b>moderate</b>.</p>
     ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
     ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a named condition, or evidence that isn't in the document.</p>` : ""}
     ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
@@ -3143,9 +3178,10 @@ function jumpBar() {
   const x = cur(), nav = $("#result .jump");
   if (!x || !nav) return;
   const list = entries(x.result), marks = x.review.marks;
-  const sus = suspectsOf(x.result), sm = x.review.suspects || {}, nm = statedOf(x.result), nmm = x.review.named || {},
-    sdone = sus.filter((_, i) => sm[i]).length + nm.filter((_, i) => nmm[i]).length, stotal = sus.length + nm.length;
-  nav.innerHTML = (Array.isArray(x.result.suspects) ? `<button type="button" data-jump="suspects" class="${sus.some((_, i) => sm[i]?.verdict === "disagree") || nm.some((_, i) => nmm[i]?.verdict === "wrong") ? "has-bad" : stotal && sdone === stotal ? "all-done" : ""}">Conditions <span class="count">${sdone}/${stotal}</span></button>` : "") + GROUPS.map(([g, title]) => {
+  const sus = suspectsOf(x.result), sm = x.review.suspects || {}, nm = statedOf(x.result), nmm = x.review.named || {};
+  const chip = (to, title, all, done, bad) => `<button type="button" data-jump="${to}" class="${bad ? "has-bad" : all && done === all ? "all-done" : ""}">${title} <span class="count">${done}/${all}</span></button>`;
+  nav.innerHTML = (Array.isArray(x.result.suspects) ? chip("suspects", "Named conditions", nm.length, nm.filter((_, i) => nmm[i]).length, nm.some((_, i) => nmm[i]?.verdict === "wrong"))
+    + chip("suspected", "Suspected conditions", sus.length, sus.filter((_, i) => sm[i]).length, sus.some((_, i) => sm[i]?.verdict === "disagree")) : "") + GROUPS.map(([g, title]) => {
     const items = list.filter((e) => e.g === g);
     if (!items.length) return "";
     const done = items.filter((e) => marks[e.key]).length, bad = items.some((e) => marks[e.key]?.verdict === "wrong");
@@ -3164,12 +3200,25 @@ const missedRow = (m, i) => `<li><span class="pill warn">Added by you</span><spa
   <button class="btn sm" type="button" data-unmiss="${i}">Remove</button></li>`;
 
 /** What HIDE's model listed but the document's words don't bear out: [{ g, name, quote }]. Shown as not found, never as details. */
-const leftOf = (res) => (Array.isArray(res?.left_out_details) ? res.left_out_details : []).filter((l) => l && GROUP[l.kind] && !NAMED[l.kind])
-  .map((l) => ({ g: l.kind, name: String(l.name || ""), quote: String(l.quote || "") }));
-const notFoundRow = (l) => `<div class="nf" title="HIDE's model listed this, but the words it gave for it aren't in the document, so its values are left out.">
-    <span class="nf-name">${esc(l.name || "(unnamed)")}</span><span class="nf-note">Not found in the document</span>
-    <button class="add-link" type="button" data-add-missed="${l.g}" data-prefill="${esc(l.name)}">It's there: add it</button>
-    ${l.quote ? `<span class="nf-quote">HIDE's words for it: “${esc(l.quote)}”</span>` : ""}</div>`;
+function leftOf(res) {
+  return (Array.isArray(res?.left_out_details) ? res.left_out_details : []).map((l, i) => {
+    if (!l || !GROUP[l.kind] || NAMED[l.kind]) return null;
+    const given = l.values && typeof l.values === "object" ? l.values : {}, cols = GROUP[l.kind][3];
+    const v = Object.fromEntries(cols.map(([c]) => [c, given[c] == null ? "" : String(given[c])]));
+    if (!Object.values(v).some(Boolean)) v[cols[0][0]] = String(l.name || "");  // an older HIDE gave the name only
+    if (l.kind === "vitals") v.name = VITAL[v.name] || v.name;
+    return { i, g: l.kind, v, name: String(l.name || ""), quote: String(l.quote || ""), why: l.why || "" };  // i: its place in HIDE's answer, which its check is kept by
+  }).filter(Boolean);
+}
+const LEFT_WHY = { invented: "The document doesn't say it", listed: "It's already listed above", other: "Not the patient's, or not relevant" };
+const LEFT_CHECK = (m) => (!m ? "Not decided" : m.verdict === "added" ? "Added by the reviewer" : "Rejected");
+const notFoundRow = (l, m) => `<div class="nf lo ${m ? "v-" + m.verdict : ""}" data-lo="${l.i}">
+    <span class="nf-name">${esc(inWords(l.g, l.v) || l.name || "(unnamed)")}</span><span class="nf-note">${m?.verdict === "added" ? "Added by you" : l.why === "value_not_in_quote" ? "Left out: these words don't say it" : "Left out: not found in the document"}</span>
+    <span class="seg lo-do" role="group" aria-label="Does this detail belong here?">
+      <button type="button" data-lo-do="add" aria-pressed="${m?.verdict === "added"}" ${m?.verdict === "added" ? "disabled" : ""}>${m?.verdict === "added" ? "Added" : "Add"}</button>
+      <button type="button" data-lo-do="reject" aria-pressed="${m?.verdict === "rejected"}" ${m?.verdict === "added" ? "hidden" : ""}>${m?.verdict === "rejected" ? "Rejected" : "Reject"}</button></span>
+    ${l.quote ? `<button type="button" class="quote-chip" data-q="${esc(l.quote)}" title="Look for these words in the document">HIDE's words for it: “${esc(l.quote)}”</button>` : ""}
+    ${m?.verdict === "rejected" ? `<label class="lo-why">Why? <select data-lo-why>${Object.entries(LEFT_WHY).map(([k, t]) => `<option value="${k}" ${m.why === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>` : ""}</div>`;
 
 /** Something the document says by a name HIDE knows, but that HIDE put in none of its details. */
 const unreadRow = (u) => { const short = u.what.length <= 60 && !u.what.includes("|") ? u.what : "";
@@ -3188,10 +3237,10 @@ function renderResult() {
   if (fresh) setTimeout(() => box.classList.remove("enter"), 1000);
   const res = x.result, rv = (x.review ||= newReview()), list = entries(res), orig = hasOriginal(x);
   rv.suspects ||= {}; rv.missedSuspects ||= [];  // checks saved before suspects existed
-  rv.named ||= {}; rv.missedNamed ||= [];  // and before named conditions could be checked
+  rv.named ||= {}; rv.missedNamed ||= []; rv.leftOut ||= {};  // and before named conditions could be checked
   const warns = [
     res.complete === false ? "HIDE couldn't read part of this document to the end, so some details may be missing. Please look for missed details with extra care." : "",
-    res.left_out_unquoted && !Array.isArray(res.left_out_details) ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. If one belongs here, add it as missed.` : "",
+    res.left_out_unquoted && !Array.isArray(res.left_out_details) ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. This document was read by an older HIDE, which doesn't say which ones. Once your server has HIDE 1.4.1 or newer, read it again to see them.` : "",
     x.ocrCut ? `${x.ocrCut} page${x.ocrCut === 1 ? " was" : "s were"} cut short when the scan was read, so the text may be missing lines. Check against the original.` : "",
   ].filter(Boolean);
   let n = 0;
@@ -3205,7 +3254,7 @@ function renderResult() {
       ${items.length ? (() => { const cols = usedCols(g, items); return `<div class="tbl" style="--cols: ${gridOf(g, cols)}">
         <div class="tr th"><span>#</span>${cols.map(([, label]) => `<span>${esc(label)}</span>`).join("")}<span></span></div>
         ${items.map((e) => itemCard(e, n++, rv.marks[e.key], cols)).join("")}</div>`; })() : ""}
-      ${lost.length ? `<div class="nf-list">${lost.map(notFoundRow).join("")}</div>` : ""}
+      ${lost.length ? `<div class="nf-list">${lost.map((l) => notFoundRow(l, rv.leftOut[l.i])).join("")}</div>` : ""}
       ${seen.length ? `<div class="nf-list">${seen.map(unreadRow).join("")}</div>` : ""}
       ${missed.length ? `<ul class="item-list missed-list">${missed.map(([m, i]) => missedRow(m, i)).join("")}</ul>` : ""}
       <div class="miss-form" data-miss-form="${g}" hidden></div>
@@ -3225,6 +3274,8 @@ function renderResult() {
       <header class="doc-head">${summaryLine(res) || "<h2>What HIDE found</h2>"}
         <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go."
           : "Mark each condition and detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p></header>
+      ${left.length ? `<div class="warns"><div class="callout">HIDE left out ${left.length} detail${left.length === 1 ? "" : "s"}, because the words it gave for ${left.length === 1 ? "it aren't" : "them aren't"} in the document or don't say it. ${left.length === 1 ? "It's" : "They're"} in the sections below: please add or reject each one.
+        <button class="btn sm" type="button" data-lo-next style="margin-left:8px">Show the next one</button></div></div>` : ""}
       ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="callout warn">${esc(w)}</div>`).join("")}</div>` : ""}
       ${list.length ? "" : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}<nav class="jump" aria-label="Jump to a kind of detail"></nav>
       ${suspectSection(x)}
@@ -3319,15 +3370,38 @@ $("#result").addEventListener("click", (e) => {
   const unsus = e.target.closest("[data-unsus]");
   if (unsus) { x.review.missedSuspects.splice(+unsus.dataset.unsus, 1); changed(); keepScroll(renderResult); return; }
   const jump = e.target.closest("[data-jump]");
-  if (jump && jump.dataset.jump === "suspects") { $('#result .grp[data-g="suspects"]').scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  if (jump && /^suspect/.test(jump.dataset.jump)) { $(`#result .grp[data-g="${jump.dataset.jump}"]`).scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   if (jump) { const first = $(`.grp[data-g="${jump.dataset.jump}"] .it`); if (first) setActive($$("#result .it").indexOf(first)); return; }
   if (card0) { const was = card0.classList.contains("active"); setActive($$("#result .it").indexOf(card0), false, !was && !e.target.closest(".more, .verdict")); }
   const vb = e.target.closest(".verdict button");
   if (vb) { setMark(cardOf(vb), vb.dataset.v, e.detail === 0 && !e.isTrusted); return; }
+  if (e.target.closest("[data-lo-next]")) {
+    const next = $("#result .nf.lo:not(.v-added):not(.v-rejected)");
+    if (next) next.scrollIntoView({ block: "center", behavior: "smooth" }); else toast("You have decided on all of them. Thank you.");
+    return;
+  }
+  const lo = e.target.closest("[data-lo-do]");
+  if (lo) {
+    const i = +lo.closest(".nf").dataset.lo, l = leftOf(x.result).find((k) => k.i === i), marks = x.review.leftOut;
+    if (lo.dataset.loDo === "reject") {
+      if (marks[i]?.verdict === "rejected") delete marks[i]; else marks[i] = { verdict: "rejected", why: "invented" };  // pressing it again takes it back
+      changed(); keepScroll(renderResult);
+      return;
+    }
+    const form = $(`[data-miss-form="${l.g}"]`);
+    $$("#result .miss-form").forEach((f) => { f.hidden = true; f.innerHTML = ""; });
+    form.innerHTML = missForm(l.g); form.hidden = false; form.dataset.left = i;
+    $("b", form).textContent = "Check these values against the document, then add it";
+    for (const [c, val] of Object.entries(l.v)) { const f = $(`[data-miss="${c}"]`, form); if (f) f.value = val; }
+    $("[data-miss-where]", form).value = l.why === "value_not_in_quote" ? l.quote : "";
+    $("input[data-miss]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
   const add = e.target.closest("[data-add-missed]");
   if (add) {
     const g = add.dataset.addMissed, form = $(`[data-miss-form="${g}"]`);
     $$("#result .miss-form").forEach((f) => { if (f !== form) { f.hidden = true; f.innerHTML = ""; } });
+    delete form.dataset.left;
     form.hidden = !form.hidden;
     form.innerHTML = form.hidden ? "" : missForm(g);
     if (!form.hidden && add.dataset.prefill) { const first = $("input[data-miss]", form); if (first) first.value = add.dataset.prefill; }
@@ -3339,14 +3413,16 @@ $("#result").addEventListener("click", (e) => {
   const ma = e.target.closest("[data-miss-add]");
   if (ma) { addMissed(ma.closest(".miss-form"), ma.dataset.missAdd); return; }
   const un = e.target.closest("[data-unmiss]");
-  if (un) { x.review.missed.splice(+un.dataset.unmiss, 1); changed(); keepScroll(renderResult); }
+  if (un) { const [gone] = x.review.missed.splice(+un.dataset.unmiss, 1); if (gone?.left != null) delete x.review.leftOut[gone.left]; changed(); keepScroll(renderResult); }
 });
 function addMissed(form, g) {
   const x = cur(), cols = GROUP[g][3];
   const v = Object.fromEntries(cols.map(([c]) => [c, ($(`[data-miss="${c}"]`, form)?.value || "").trim()]));
   const main = NAMED[g] ? v.value : v[cols[0][0]] || v[cols[1][0]];
   if (!main) { toast(`Fill in the ${NAMED[g] ? cols[1][1].toLowerCase() : cols[0][1].toLowerCase()} first.`, "err"); $(NAMED[g] ? '[data-miss="value"]' : "input[data-miss]", form).focus(); return; }
-  x.review.missed.push({ g, v, where: $("[data-miss-where]", form).value.trim() });
+  const left = form.dataset.left;  // one HIDE had left out: its row says so from now on
+  x.review.missed.push({ g, v, where: $("[data-miss-where]", form).value.trim(), ...(left != null ? { left: +left } : {}) });
+  if (left != null) x.review.leftOut[left] = { verdict: "added" };
   changed(); keepScroll(renderResult);
   toast("Added. Thank you: this is exactly what improves HIDE.");
 }
@@ -3355,6 +3431,7 @@ $("#result").addEventListener("input", (e) => {
   const x = cur();
   if (!x) return;
   if (e.target.id === "comment") { x.review.comment = e.target.value; changed(); return; }
+  if (e.target.matches("[data-lo-why]")) { const m = x.review.leftOut[e.target.closest(".nf").dataset.lo]; if (m) { m.why = e.target.value; changed(); } return; }
   const nr = e.target.closest(".nmd");
   if (nr) {
     const m = x.review.named[nr.dataset.nmd];
@@ -3438,6 +3515,7 @@ function tallyBar() {
   const t = tally(x), left = t.items - t.checked, bad = t.wrongValue + t.extra;
   const susLeft = t.sus - t.susChecked;
   $("#tally").innerHTML = `<b>${t.checked} of ${t.items}</b> detail${t.items === 1 ? "" : "s"} checked${bad ? ` · <span style="color:var(--critical)">${bad} wrong</span>` : ""}${t.missed ? ` · <span style="color:var(--warning)">${t.missed} added</span>` : ""}${left && t.checked ? ` · ${left} not checked` : ""}`
+    + (t.lo ? ` · <b>${t.loAdded + t.loRejected} of ${t.lo}</b> left out decided` : "")
     + (t.nm || t.nmMissed ? ` · <b>${t.nmChecked} of ${t.nm}</b> named condition${t.nm === 1 ? "" : "s"} checked${t.nmWrong ? ` · <span style="color:var(--critical)">${t.nmWrong} wrong</span>` : ""}${t.nmMissed ? ` · <span style="color:var(--warning)">${t.nmMissed} added</span>` : ""}` : "")
     + (t.sus || t.susMissed ? ` · <b>${t.susChecked} of ${t.sus}</b> suspect${t.sus === 1 ? "" : "s"} checked${t.susDisagree ? ` · <span style="color:var(--critical)">${t.susDisagree} not reasonable</span>` : ""}${t.susMissed ? ` · <span style="color:var(--warning)">${t.susMissed} added</span>` : ""}` : "");
   $("#finish").textContent = x.state === "done" ? "Close this document" : nextReady(x) ? "Finish and go to the next document" : "Finish this document";
@@ -3445,7 +3523,7 @@ function tallyBar() {
   $("#discard").hidden = !hasChecks(x);
   $("#actionbar").hidden = $("#tab-review").hidden;
   $("#review-fill").style.width = (t.items + t.sus + t.nm ? Math.min(100, (t.checked + t.susChecked + t.nmChecked) / (t.items + t.sus + t.nm) * 100) : 100) + "%";
-  $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus + t.nm > 0 && !left && !susLeft && t.nmChecked === t.nm);
+  $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus + t.nm > 0 && !left && !susLeft && t.nmChecked === t.nm && t.loAdded + t.loRejected === t.lo);
   jumpBar();
 }
 $("#discard").onclick = async () => {
