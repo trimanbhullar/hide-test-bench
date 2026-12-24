@@ -706,6 +706,13 @@
   #result .nmd .seg.verdict button[data-nc="correct"][aria-pressed="true"] { background: var(--good); color: var(--on-solid); }
   #result .nmd .seg.verdict button[data-nc="wrong"][aria-pressed="true"] { background: var(--critical); color: var(--on-solid); }
   .nmd-fix { grid-column: 1 / -1; padding: 2px 16px 14px; }
+  /* a named condition's ICD-10 codes and their HCCs in both versions, as on the code cards */
+  .nmd-codes { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 12px; }
+  .nmd-code .cc-hcc { margin-top: 5px; }
+  .nmd-c { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+  .nmd-c b { font: 700 14.5px var(--mono); white-space: nowrap; }
+  .nmd-c span { color: var(--text-2); }
+  .nmd-codes .hcc-tag.none { align-self: flex-start; white-space: normal; }
   .nmd-fix[hidden] { display: none; } .nmd-fix > input { width: 100%; box-sizing: border-box; margin-top: 8px; }
   .named:hover { background: var(--surface-3); }
   .named b { font-size: 15.5px; font-weight: 600; }
@@ -846,6 +853,7 @@
 .hcc-row b { font-family: var(--mono); white-space: nowrap; }
 .hcc-row .grow { flex: 1; min-width: 0; }
 .cc-body .quote-chip { margin-top: 0; font-size: inherit; }
+.nmd .named.quote-chip { margin-top: 0; padding: 11px 16px; }  /* the row's own padding, not a quote chip's */
 .hcc-row.off b { text-decoration: line-through; opacity: .7; }
 .code-form { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) auto; gap: 8px; align-items: start; margin: 10px 0; }
 .code-form[hidden] { display: none; }
@@ -893,9 +901,11 @@
         <li>Check each document: say whether each detail is right, and add any it missed.</li>
         <li>Download the results as an Excel file whenever you like.</li>
       </ol>
-      <p style="max-width:720px">To begin, open Settings and enter your name, and the <b>address and key</b> Triman gave you.</p>
+      <p style="max-width:720px"><b>Were you sent a setup file?</b> Press <b>Open the setup file</b>: it fills in every server and key for you. Then enter your name.</p>
+      <p style="max-width:720px">Without one, open Settings and enter your name, and the <b>addresses and keys</b> Triman gave you.</p>
       <p style="max-width:720px"><b>Were you sent a review file?</b> Press <b>Open a review file</b> below. The documents are ready to check straight away, and you don't need an address or a key.</p>
-      <button class="btn primary lg" type="button" data-open-settings>Open Settings</button>
+      <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn primary lg" type="button" data-open-setup>Open the setup file</button><button class="btn lg" type="button" data-open-settings>Open Settings</button></div>
+      <input type="file" id="setup-file" accept=".hidesetup,.json,application/json" hidden>
       </div>
       <svg class="welcome-art" viewBox="0 0 320 130" fill="none" aria-hidden="true">
         <rect x="6" y="10" width="86" height="110" rx="9" stroke="currentColor" stroke-width="2" fill="var(--surface-2)"/>
@@ -980,7 +990,7 @@
   <form method="dialog" id="settings-form">
     <div class="dlg-head">
       <h2>Settings</h2>
-      <p class="sub" style="margin:0">Enter the addresses and keys Triman gave you. Each part can use its own server, or all can use the same one. Everything is kept in this browser only.</p>
+      <p class="sub" style="margin:0">Open the setup file Triman sent you, or enter the addresses and keys by hand. Each part can use its own server, or all can use the same one. Everything is kept in this browser only.</p>
     </div>
     <div class="dlg-body">
       <label class="field">Your name<input type="text" id="s-name" autocomplete="name" placeholder="Your name"><small>Shown on your results.</small></label>
@@ -1009,6 +1019,11 @@
         <label class="field"><span class="row" style="justify-content:space-between">Address<button class="linkish" id="s-icd-same" type="button">Same as HIDE</button></span><input type="text" inputmode="url" id="s-icd-url" spellcheck="false" autocomplete="off" placeholder="Paste the server's address, or leave empty"></label>
         <label class="field">Key<input type="password" id="s-icd-key" autocomplete="off" spellcheck="false" placeholder="Paste the key here"></label>
         <div class="check"><span class="sub" id="s-icd-result"></span><button class="btn sm" id="s-icd-test" type="button">Check again</button></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h3>Setup file</h3></div>
+        <p class="sub" style="margin:0 0 10px">One file with every address and key above (not your name), so a tester only opens it instead of typing them. It holds the keys: send it to each tester privately, never post it.</p>
+        <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn sm" type="button" data-open-setup>Open a setup file</button><button class="btn sm" type="button" id="s-setup-save">Save a setup file for testers</button></div>
       </section>
     </div>
     <div class="dlg-foot"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn primary" value="save" type="submit" id="s-save">Save</button></div>
@@ -1046,7 +1061,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "967a88fb47dd" };
+const APP = { version: "2.0.9", build: "ae5ab82cf0ff" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1292,6 +1307,42 @@ async function listModels(url, key) {
   }
   throw last;
 }
+// ---------------------------------------------------------------- the setup file: every server and key in one file
+// Triman saves it once from Settings and sends it to each tester privately; the tester opens it and every address and
+// key is filled in. The published page holds no address or key: they come only from this file or by hand.
+const SETUP_KIND = "hide-bench-setup";
+const SETUP_KEYS = ["hideUrl", "hideKey", "hideModel", "ocrUrl", "ocrKey", "ocrModel", "icdUrl", "icdKey"];
+$("#s-setup-save").onclick = () => {
+  const f = { hideUrl: normUrl($("#s-hide-url").value), hideKey: $("#s-hide-key").value.trim(), hideModel: WHOLE,  // the full answer: details, codes and HCCs, with the coding server when one is set
+    ocrUrl: normUrl($("#s-ocr-url").value), ocrKey: $("#s-ocr-key").value.trim(), ocrModel: $("#s-ocr-model").value || settings.ocrModel || "",
+    icdUrl: normUrl($("#s-icd-url").value), icdKey: $("#s-icd-key").value.trim() };
+  if (!f.hideUrl) { toast("Enter HIDE's address first.", "err"); return; }
+  if (f.ocrUrl && !f.ocrModel) { toast("Wait for the OCR server's check to finish (it picks the Chandra model), then save the setup file.", "err"); return; }
+  saveBlob(new Blob([JSON.stringify({ kind: SETUP_KIND, version: 1, made: new Date().toISOString().slice(0, 10), ...f }, null, 1)], { type: "application/json" }), "hide-test-bench.hidesetup");
+  toast("Setup file saved. It holds the keys: send it to each tester privately.");
+};
+document.addEventListener("click", (e) => { if (e.target.closest("[data-open-setup]")) { $("#setup-file").value = ""; $("#setup-file").click(); } });
+$("#setup-file").addEventListener("change", async () => {
+  const file = $("#setup-file").files[0];
+  if (!file) return;
+  let j = null;
+  try { j = JSON.parse(await file.text()); } catch {}
+  if (!j || j.kind !== SETUP_KIND || typeof j.hideUrl !== "string" || !j.hideUrl) { toast("That isn't a HIDE test bench setup file.", "err"); return; }
+  const got = Object.fromEntries(SETUP_KEYS.map((k) => [k, typeof j[k] === "string" ? (/Url$/.test(k) ? normUrl(j[k]) : j[k].trim()) : ""]));
+  if (!isHide(got.hideModel)) got.hideModel = WHOLE;
+  settings = { ...settings, ...got, hideModelPicked: false };
+  modelPicked = false;
+  local.set("hb-settings", settings);
+  if (offline) setOffline("");
+  ocrHold = ""; ocrWait = ""; ocrUntil = 0; hideUntil = 0; hideWait = "";
+  if (scanReady()) sizeOcr();
+  hideSeqs = 0; if (hideReady()) sizeHide();
+  renderConn(); renderDocs(); pump();
+  const dlg = $("#settings-dlg");
+  if (dlg.open) dlg.close("cancel");
+  toast(settings.name ? "Set up: every server and key is filled in." : "Set up: every server and key is filled in. Now enter your name.");
+  openSettings();  // shows what was filled in, checks each server, and asks for the name
+});
 $("#open-settings").onclick = openSettings;
 document.addEventListener("click", (e) => { if (e.target.closest("[data-open-settings]")) openSettings(); });
 $("#settings-dlg").addEventListener("close", () => {
@@ -2620,12 +2671,16 @@ async function exportXlsx() {
     for (const m of x.review?.missedSuspects || []) susRows.push([name, patient, m.condition, "", "", m.why || "", "Reviewer", "Added (missed by HIDE)", ""]);
   }
   const namedRows = [], unreadRows = [], leftRows = [];
+  await loadHcc();
   for (const x of docs) {
     if (!x.result) continue;
     const name = docName(x), patient = val(x, "patient", "name"), done = x.state === "done";
-    statedOf(x.result).forEach((c, k) => { const m = x.review?.named?.[k];
-      namedRows.push([name, patient, c.condition, c.quote, "HIDE", m ? NAMED_CHECK(m) : done ? "Not checked" : "Not reviewed yet", namedWhy(m), m?.verdict === "wrong" ? m.fix || "" : "", m?.note || ""]); });
-    for (const m of x.review?.missedNamed || []) namedRows.push([name, patient, m.condition, m.where || "", "Reviewer", "Added (missed by HIDE)", "", "", ""]);
+    const npt = hccPatient(x.result.coding), nall = codesOf(x.result);
+    const nhcc = (code, model) => (HCC && x.result.coding ? hccFound(nall, model, npt).filter((h) => h.codes.some((k) => k.code === code)).map((h) => `HCC ${h.hcc} ${h.label}${h.counted ? "" : " (not counted)"}`) : []);
+    statedOf(x.result).forEach((c, k) => { const m = x.review?.named?.[k], { coded, uncoded } = x.result.coding ? namedCodes(x.result, c) : { coded: [], uncoded: null };
+      const codes = coded.length ? coded.map((q) => `${q.code} ${q.description || ""}`.trim()).join("\n") : uncoded?.why_not_coded ? `Not coded: ${uncoded.why_not_coded}` : "";
+      namedRows.push([name, patient, c.condition, c.quote, codes, coded.flatMap((q) => nhcc(q.code, "v28")).join("\n"), coded.flatMap((q) => nhcc(q.code, "v24")).join("\n"), "HIDE", m ? NAMED_CHECK(m) : done ? "Not checked" : "Not reviewed yet", namedWhy(m), m?.verdict === "wrong" ? m.fix || "" : "", m?.note || ""]); });
+    for (const m of x.review?.missedNamed || []) namedRows.push([name, patient, m.condition, m.where || "", "", "", "", "Reviewer", "Added (missed by HIDE)", "", "", ""]);
     for (const l of leftOf(x.result)) { const m = x.review?.leftOut?.[l.i]; leftRows.push([name, patient, GROUP[l.g][1], inWords(l.g, l.v), l.quote, LEFT_CHECK(m), m?.verdict === "rejected" ? LEFT_WHY[m.why] || "" : ""]); }
     for (const u of unreadOf(x.result)) unreadRows.push([name, patient, GROUP[u.g][1], u.what, u.quote]);
   }
@@ -2665,7 +2720,7 @@ async function exportXlsx() {
       ["ICD-10 codes", "One row per recommended code, its HCC in both versions, and the reviewer's check. Codes the reviewer added have rows too."],
       ["HCC codes", "One row per HCC, for V28 and V24, from the codes as the reviewer left them."],
       ["Medical details", "One row per detail: what HIDE found, the reviewer's check, and what the reviewer corrected. Details the reviewer added have rows too."],
-      ["Named conditions", "One row per condition HIDE says the document names, the document's words, and the reviewer's check. Conditions the reviewer added have rows too."],
+      ["Named conditions", "One row per condition HIDE says the document names, the document's words, its ICD-10 codes with their HCCs in V28 and V24, and the reviewer's check. Conditions the reviewer added have rows too."],
       ["Left out by HIDE", "Details HIDE left out because their words weren't in the document or didn't say it, and whether the reviewer added or rejected each."],
       ["Found, not read", "Words in the document that HIDE knows as a drug, test, procedure and so on, but that are in none of its details."],
       ["Suspected conditions", "One row per condition HIDE suspected: why, the document's words it rests on, and the reviewer's check. Conditions the reviewer added have rows too."],
@@ -2690,8 +2745,9 @@ async function exportXlsx() {
     { name: "Medical details", rows, group: (r) => r[0], mark: markBy(11),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "Item", w: 30, keep: true }, { h: "Value", w: 22, keep: true }, { h: "Unit", w: 10 }, { h: "Flag or status", w: 14 }, { h: "Normal range", w: 16 }, { h: "Date", w: 13 },
         { h: "More", w: 44, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true }, { h: "Corrected", w: 40, kind: "long" }, { h: "Reviewer's note", w: 40, kind: "long" }] },
-    { name: "Named conditions", rows: namedRows, group: (r) => r[0], mark: markBy(5),
-      cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Condition", w: 34, keep: true }, { h: "The document's words", w: 50, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true },
+    { name: "Named conditions", rows: namedRows, group: (r) => r[0], mark: markBy(8),
+      cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Condition", w: 34, keep: true }, { h: "The document's words", w: 50, kind: "long", keep: true },
+        { h: "ICD-10 codes", w: 40, kind: "long" }, { h: "HCC V28", w: 34, kind: "long" }, { h: "HCC V24", w: 34, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true },
         { h: "What is wrong", w: 34, kind: "long" }, { h: "Corrected", w: 30 }, { h: "Reviewer's note", w: 40, kind: "long" }] },
     { name: "Left out by HIDE", rows: leftRows, group: (r) => r[0], mark: markBy(5),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "What HIDE's model gave", w: 44, kind: "long", keep: true }, { h: "The words it gave for it", w: 50, kind: "long", keep: true }, { h: "Decision", w: 22, keep: true }, { h: "Why rejected", w: 30 }] },
@@ -3207,6 +3263,31 @@ function namedFix(m) {
     <label>The right condition, if there is one<input type="text" data-nc-fix value="${esc(m?.fix || "")}"></label></div>
     <input type="text" data-nc-note placeholder="A note (optional)" aria-label="A note on this condition" value="${esc(m?.note || "")}">`;
 }
+/** A named condition's ICD-10 codes, from HIDE's own list of conditions ("conditions": each with its code, or why it has
+ * none, and the document's words): the ones whose name holds the named condition's words, else the ones coded from the
+ * same words of the document that share a word with it (or the only one coded from them). */
+const nwords = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const NSTOP = new Set(["of", "the", "and", "with", "without", "to", "in", "on", "a", "an", "or", "for", "by", "due", "unspecified", "other"]);
+const nstems = (s) => new Set(nwords(s).split(" ").filter((w) => w && !NSTOP.has(w)).map((w) => (w.length > 4 ? w.replace(/(es|s)$/, "") : w)));
+const nsub = (a, b) => a.size > 0 && [...a].every((w) => b.has(w));
+function namedMatch(list, c) {
+  const n = nstems(c.condition), q = nwords(c.quote), of = (k) => nstems(`${k.condition || ""} ${k.description || ""}`);
+  const byName = list.filter((k) => nsub(n, of(k)));
+  if (byName.length) return byName;
+  const byQuote = list.filter((k) => q && (k.quotes || []).some((e) => { const w = nwords(e); return w && (w.includes(q) || (w.split(" ").length > 3 && q.includes(w))); }));
+  const shared = byQuote.filter((k) => [...n].some((w) => of(k).has(w)));
+  return shared.length ? shared : byQuote.length === 1 ? byQuote : [];
+}
+function namedCodes(res, c) {
+  const conds = (Array.isArray(res?.conditions) ? res.conditions : []).filter((k) => k && typeof k.condition === "string");
+  return { coded: namedMatch(conds.filter((k) => typeof k.code === "string" && k.code), c), uncoded: namedMatch(conds.filter((k) => !k.code), c)[0] || null };
+}
+function namedCodesHtml(x, c) {
+  if (!x.result?.coding || !Array.isArray(x.result.conditions)) return "";
+  const { coded, uncoded } = namedCodes(x.result, c);
+  if (coded.length) return `<div class="nmd-codes">${coded.map((k) => `<div class="nmd-code"><div class="nmd-c"><b>${esc(k.code)}</b><span>${esc(k.description || "")}</span></div>${hccTagsOf(x, k.code)}</div>`).join("")}</div>`;
+  return `<div class="nmd-codes"><span class="hcc-tag none">${uncoded?.why_not_coded ? `Not coded: ${esc(uncoded.why_not_coded)}` : "No ICD-10 code for it: see the codes and the conditions not coded"}</span></div>`;
+}
 function namedRow(c, i, m) {
   const v = m?.verdict || "";
   return `<div class="nmd ${v ? "v-" + v : ""}" data-nmd="${i}">
@@ -3214,6 +3295,7 @@ function namedRow(c, i, m) {
     <span class="seg verdict" role="group" aria-label="Does the document name this for the patient?">
       <button type="button" data-nc="correct" title="Right" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
       <button type="button" data-nc="wrong" title="Wrong" aria-label="Wrong" aria-pressed="${v === "wrong"}">${ICON_WRONG}</button></span>
+    ${cur() ? namedCodesHtml(cur(), c) : ""}
     <div class="nmd-fix" ${v === "wrong" ? "" : "hidden"}>${v === "wrong" ? namedFix(m) : ""}</div></div>`;
 }
 function setNamed(i, v) {
