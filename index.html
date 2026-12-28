@@ -1066,7 +1066,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "dca96c353338" };
+const APP = { version: "2.0.9", build: "2498744b5784" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1482,6 +1482,20 @@ async function openPdf(file) {
   return lib.getDocument({ ...base, range: from, disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 20 });
 }
 
+// Word's fonts draw "ti", "ft" or "ffi" as one joined letter, and many PDFs name that letter wrongly ("assis\u019fve",
+// "le\u014c"). They are written out, as HIDE does (icd10coder/documents.py has the same table and says where it comes from).
+const JOINED = { "\u019f": "ti", "\u01a9": "tt", "\u0138": "ffi", "\u01ab": "tti", "\u019e": "tf", "\u012e": "fi", "\u014c": "ft", "\u0147": "fl", "\u012b": "ff" };
+const JOINED_ANY = /[\u019f\u01a9\u0138\u01ab\u019e\u012e\u014c\u0147\u012b]/g, JOINED_HERE = /[\u019f\u01a9\u0138\u01ab\u019e]|[a-z][\u012e\u014c\u0147]/;
+const writeOut = (s) => s.replace(JOINED_ANY, (c) => JOINED[c]);
+const unjoined = (text) => (JOINED_HERE.test(text) ? writeOut(text) : text);
+/** A document read before this: its text, its details' words and the reviewer's notes, all written out alike. Its checks
+    go by a detail's place in the list, which stays. */
+function unjoinDoc(x) {
+  if (!x?.text || !JOINED_HERE.test(x.text)) return x;
+  const deep = (v) => (typeof v === "string" ? writeOut(v) : Array.isArray(v) ? v.map(deep) : v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, deep(w)])) : v);
+  return { ...x, text: writeOut(x.text), result: deep(x.result), review: deep(x.review) };
+}
+
 // A page's text in the order the PDF stores it, which keeps columns apart; lines from the text's position.
 // With `spots`, says where each piece of the page went: { start, end, it }.
 function pageText(items, spots) {
@@ -1525,7 +1539,7 @@ async function readPdf(file) {
       if (text) texts.push(text);
       page.cleanup();
     }
-    const text = texts.join("\n\n");
+    const text = unjoined(texts.join("\n\n"));
     return { pages: doc.numPages, text, scanned: scanned || !text, hasImages };
   } finally { await task.destroy(); }
 }
@@ -3064,8 +3078,8 @@ async function openReview(file, handle) {
     const key = "review:" + d.key, zip = (d.file && files.get(d.file)) || null, old = have.get(key);
     if (old) { known++; old.root = root; old.zip = zip; savedSig.delete(old.id); continue; }  // its checks are kept; its original is in this file now
     const rv = d.review && typeof d.review === "object" && d.review.marks && Array.isArray(d.review.missed) ? d.review : null;
-    docs.push({ id: docNext++, src: "review", root, key, name: String(d.name || "Document"), kind: d.kind || "text", pages: d.pages || 0, via: d.via || "", ocrModel: d.ocrModel || "", ocrCut: d.ocrCut || 0,
-      text: d.text, result: d.result, ms: d.ms || 0, model: d.model || MODEL, server: d.server || "", zip, review: rv, state: rv && d.state === "done" ? "done" : "found", msg: "" });
+    docs.push(unjoinDoc({ id: docNext++, src: "review", root, key, name: String(d.name || "Document"), kind: d.kind || "text", pages: d.pages || 0, via: d.via || "", ocrModel: d.ocrModel || "", ocrCut: d.ocrCut || 0,
+      text: d.text, result: d.result, ms: d.ms || 0, model: d.model || MODEL, server: d.server || "", zip, review: rv, state: rv && d.state === "done" ? "done" : "found", msg: "" }));
     added++;
   }
   if (added) { qView = "all"; qShow = Q_PAGE; local.set("hb-qview", qView); }
@@ -4503,6 +4517,7 @@ Promise.all([queueStore.items(lighter).catch(() => { storeBroken = true; return 
       return x.state === "failed" && !x.tries && /^No answer after 15 minutes/.test(x.msg || "") ? { ...x, state: "ready", msg: "" } : x;
     })
     .map((x) => x.state === "failed" && (x.msg === OFFLINE || x.msg === UNREACHABLE || /server is busy/.test(x.msg || "")) ? { ...x, state: "ready", msg: "" } : x)
+    .map(unjoinDoc)
     .sort((a, b) => a.id - b.id);
   roots = savedRoots || {};
   const top = old.reduce((m, x) => Math.max(m, x.id), 0);
