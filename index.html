@@ -528,12 +528,15 @@
   .empty-state p { margin: 0 0 16px; color: var(--text-2); }
   .np-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
   .np-view button { font-size: 13px; }
-  .orig-view { max-height: calc(125vh - 300px); overflow: auto; }
-  @media (min-width: 1200px) { .review:has(.orig-view:not([hidden])) { grid-template-columns: minmax(0, 520px) minmax(0, 1fr); } }
-  .orig-page { position: relative; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; overflow: hidden; }
-  .orig-view.big .orig-page { width: 200%; }
+  .orig-view { max-height: calc(125vh - 270px); overflow: auto; }
+  /* the original gets the room: the page as wide as the window, half or more of it the document */
+  body:has(#tab-review:not([hidden]) .orig-view:not([hidden])) .wrap { max-width: 2400px; }
+  @media (min-width: 801px) { .review:has(.orig-view:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  @media (min-width: 1200px) { .review:has(.orig-view:not([hidden])) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+  .orig-page { position: relative; width: calc(var(--oz, 1) * 100%); margin: 0 0 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; overflow: hidden; }
   .orig-page img { display: block; width: 100%; height: auto; }
-  .orig-hl { position: absolute; background: #ffd400; mix-blend-mode: multiply; border-radius: 2px; box-shadow: 0 0 0 2px #ffd400; pointer-events: none; }
+  .orig-hl { position: absolute; background: #ffd400; mix-blend-mode: multiply; border-radius: 2px; box-shadow: 0 0 0 3px #ffd400; outline: 2px solid #d9480f; outline-offset: 4px; pointer-events: none; }
+  .orig-hl.block { background: rgba(255, 212, 0, .28); box-shadow: none; outline-offset: 2px; }
   .orig-say { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); background: #ffe680; color: #1a1a1a; font-size: 13px; padding: 4px 8px; border-radius: 6px; }
   .pg-break { display: block; border-top: 1px dashed var(--border-strong); margin: 12px 0 4px; padding-top: 4px; font: 600 11px var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   .nv-h { font-weight: 700; }
@@ -1085,7 +1088,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "b69a31691c20" };
+const APP = { version: "2.0.9", build: "4aad6c83d28d" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1700,6 +1703,11 @@ async function ocrCall(png, item, opts = {}) {
 
 // one page: asked again once when it looped, read in halves when it was too long
 async function ocrPage(canvas, item, mayHalve = true) {
+  const got = await ocrWhole(canvas, item, mayHalve);
+  if (!got.spots && /chandra/i.test(settings.ocrModel)) layoutText(got.text, got.spots = []);
+  return got;
+}
+async function ocrWhole(canvas, item, mayHalve) {
   const first = await ocrCall(await canvasPng(canvas), item);
   if (!first.cut) return first;
   if (first.cut === "loop") {
@@ -1708,12 +1716,17 @@ async function ocrPage(canvas, item, mayHalve = true) {
   }
   if (!mayHalve || canvas.height < 64) return first;
   const halves = [];
-  for (const half of splitCanvas(canvas)) halves.push(await ocrPage(half, item, false));
-  return { text: halves.map((x) => x.text).join("\n"), cut: halves.find((x) => x.cut)?.cut || null };
+  let above = 0;
+  for (const half of splitCanvas(canvas)) {
+    const got = await ocrPage(half, item, false), y = (v) => (above + v / 1000 * half.height) / canvas.height * 1000;
+    got.spots = got.spots?.map((s) => (s.length === 5 ? [s[0], y(s[1]), s[2], y(s[3]), s[4]] : s));
+    halves.push(got); above += half.height;
+  }
+  return { text: halves.map((x) => x.text).join("\n"), cut: halves.find((x) => x.cut)?.cut || null, spots: halves.every((x) => x.spots) ? halves.flatMap((x) => x.spots) : null };
 }
 
 // Chandra's layout HTML -> the bench's fixed layout: "## " titles, "- " list items, [x]/[ ] boxes, Markdown tables, no styling
-function layoutText(html) {
+function layoutText(html, spots) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   const SKIP = new Set(["Image", "Figure", "Diagram", "Blank-Page", "Chemical-Block"]);
   const clean = (s) => s.split("\n").map((l) => l.replace(/[ \t ]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -1747,9 +1760,22 @@ function layoutText(html) {
   return clean(blocks.map((b) => {
     const label = b.getAttribute("data-label");
     if (SKIP.has(label)) return "";
-    if (label === "Section-Header") return "\n## " + clean(walk(b)).replace(/\n+/g, " ").replace(/^#+\s*/, "") + "\n";
-    return "\n" + walk(b) + "\n";
+    const text = label === "Section-Header" ? "\n## " + clean(walk(b)).replace(/\n+/g, " ").replace(/^#+\s*/, "") + "\n" : "\n" + walk(b) + "\n";
+    // a block's place on the page (0 to 1000) and how many words it has: enough to find the block a word stands in
+    spots?.push([...((b.getAttribute("data-bbox") || "").match(/-?\d+(?:\.\d+)?/g) || []).slice(0, 4).map(Number), textWords(clean(text)).length]);
+    return text;
   }).join("\n"));
+}
+/** The blocks of a scan's page that hold the words from a to b of its text: [{ x, y, w, h }], each from 0 to 1. */
+function blocksAt(spots, text, a, b) {
+  const from = textWords(text.slice(0, a)).length, to = textWords(text.slice(0, b)).length, out = [];
+  let n = 0;
+  for (const s of spots || []) {
+    const words = s.at(-1), [x0, y0, x1, y1] = s;
+    if (s.length === 5 && n < to && n + words > from && x1 > x0 && y1 > y0 && x1 <= 1001 && y1 <= 1001) out.push({ x: x0 / 1000, y: y0 / 1000, w: (x1 - x0) / 1000, h: (y1 - y0) / 1000 });
+    n += words;
+  }
+  return n === textWords(text).length ? out : [];  // the text isn't the one these places were read with
 }
 
 let ruler = null;
@@ -1837,16 +1863,17 @@ function fitPage(src, stretch = 1) {
 async function ocrRead(item) {
   const src = await pagesOf(item);
   try {
-    const chandra = /chandra/i.test(settings.ocrModel), pages = new Array(src.count);
+    const chandra = /chandra/i.test(settings.ocrModel), pages = new Array(src.count), spots = new Array(src.count).fill(null);
     let done = 0, cut = 0;
     await pool(Array.from({ length: src.count }, (_, i) => i + 1), OCR_PAGES_AT_ONCE, async (n) => {
       if (item.abort.signal.aborted) throw new DOMException("cancelled", "AbortError");
       const got = await ocrPage(await src.draw(n), item);
       if (got.cut) cut++;
+      spots[n - 1] = got.spots || null;
       pages[n - 1] = chandra ? layoutText(got.text) : got.text.replace(/^=== Page \d+ ===\s*/m, "").trim();
       item.msg = `${++done} of ${src.count} page${src.count === 1 ? "" : "s"} read`; renderDocs();
     });
-    item.pages = src.count; item.ocrCut = cut;
+    item.pages = src.count; item.ocrCut = cut; item.spots = chandra ? spots : null;
     return pages.map((t, i) => `=== Page ${i + 1} ===\n${t}`).join("\n\n");
   } finally { await src.done(); }
 }
@@ -2772,9 +2799,9 @@ function showEnc(x, id, jump = true) {
   const n = jump && encOf(x)?.pages?.[0];
   if (!n) return;
   const brk = $$("#note-view .pg-break").find((b) => b.textContent === `Page ${n}`), note = $("#note-view");
-  if (brk && !note.hidden) note.scrollTop += brk.getBoundingClientRect().top - note.getBoundingClientRect().top;
+  if (brk && !note.hidden) bringInto(note, brk, 0);
   const page = orig?.id === x.id && orig.pages[n - 1]?.el, view = $("#orig-view");
-  if (page && !view.hidden) view.scrollTop += page.getBoundingClientRect().top - view.getBoundingClientRect().top;
+  if (page && !view.hidden) { if (orig) orig.keep = null; bringInto(view, page, 0); }
 }
 
 /** Every detail of one answer, in the order shown: { key, g (group), v: { part: text as shown }, quote, from }.
@@ -3332,7 +3359,7 @@ async function saveReview() {
   let missing = 0, n = 0;
   for (const x of items) {
     const name = docName(x);
-    const d = { key: (x.key || `${x.via || "doc"}:${x.id}:${name}`).replace(/^review:/, ""), name, kind: x.kind || "text", pages: x.pages || 0, via: x.via || "", ocrModel: x.ocrModel || "", ocrCut: x.ocrCut || 0,
+    const d = { key: (x.key || `${x.via || "doc"}:${x.id}:${name}`).replace(/^review:/, ""), name, kind: x.kind || "text", pages: x.pages || 0, via: x.via || "", ocrModel: x.ocrModel || "", ocrCut: x.ocrCut || 0, ...(x.spots ? { spots: x.spots } : {}),
       text: x.text, result: x.result, ms: x.ms || 0, model: x.model || "", server: x.server || "", state: x.state === "done" ? "done" : "found", review: x.review || null };
     if (hasOriginal(x)) {
       try {
@@ -3370,7 +3397,7 @@ async function openReview(file, handle) {
     const key = "review:" + d.key, zip = (d.file && files.get(d.file)) || null, old = have.get(key);
     if (old) { known++; old.root = root; old.zip = zip; savedSig.delete(old.id); continue; }  // its checks are kept; its original is in this file now
     const rv = d.review && typeof d.review === "object" && d.review.marks && Array.isArray(d.review.missed) ? d.review : null;
-    docs.push(unjoinDoc({ id: docNext++, src: "review", root, key, name: String(d.name || "Document"), kind: d.kind || "text", pages: d.pages || 0, via: d.via || "", ocrModel: d.ocrModel || "", ocrCut: d.ocrCut || 0,
+    docs.push(unjoinDoc({ id: docNext++, src: "review", root, key, name: String(d.name || "Document"), kind: d.kind || "text", pages: d.pages || 0, via: d.via || "", ocrModel: d.ocrModel || "", ocrCut: d.ocrCut || 0, spots: Array.isArray(d.spots) ? d.spots : null,
       text: d.text, result: d.result, ms: d.ms || 0, model: d.model || MODEL, server: d.server || "", zip, review: rv, state: rv && d.state === "done" ? "done" : "found", msg: "" }));
     added++;
   }
@@ -3710,6 +3737,7 @@ function drawOriginal(o, n) {
     img.alt = `Page ${n} of the original`; img.src = p.url;
     p.el.style.aspectRatio = `${c.width} / ${c.height}`; p.el.style.minHeight = "";
     p.el.prepend(img);
+    o.keep?.();
   })));
 }
 /** The original's own text with the pages it comes from, read once: { text, pages: [{ start, boxes }] }. */
@@ -3725,6 +3753,32 @@ function originalWords(o) {
     }
     return { text, pages };
   })());
+}
+/** Scrolls box until el stands `down` of the way down it. The page is shown at 80% (html zoom): a distance on the screen is
+    not one to scroll by until it is divided by that, or the further away it is, the more it lands beside it. */
+function bringInto(box, el, down = 1 / 3) {
+  for (let k = 0; k < 4 && el.isConnected; k++) {
+    const b = box.getBoundingClientRect(), e = el.getBoundingClientRect(), by = b.width / box.offsetWidth || 1;
+    const dy = (e.top - b.top) / by - box.clientHeight * down, dx = e.left < b.left || e.right > b.right ? (e.left - b.left) / by - 40 : 0;
+    if (Math.abs(dy) < 2 && !dx) return;
+    const was = [box.scrollTop, box.scrollLeft];
+    box.scrollTop += dy; box.scrollLeft += dx;
+    if (box.scrollTop === was[0] && box.scrollLeft === was[1]) return;  // at its end
+  }
+}
+const ZOOMS = [1, 1.25, 1.5, 2, 3];
+let zoomAt = Math.max(0, ZOOMS.indexOf(local.get("hb-orig-zoom", 1)));
+function setZoom() {
+  $("#orig-view")?.style.setProperty("--oz", ZOOMS[zoomAt]);
+  $$("#np-zoom [data-oz]").forEach((b) => { b.disabled = b.dataset.oz === "1" ? zoomAt === ZOOMS.length - 1 : zoomAt === 0; });
+}
+/** The original larger (1), smaller (-1) or as wide as its side (0); what was looked at stays in view. */
+function zoomOriginal(step) {
+  const box = $("#orig-view"), top = box.scrollTop / (box.scrollHeight || 1);
+  zoomAt = step ? Math.max(0, Math.min(ZOOMS.length - 1, zoomAt + step)) : 0;
+  local.set("hb-orig-zoom", ZOOMS[zoomAt]); setZoom();
+  const hl = $(".orig-hl, .orig-say", box);
+  if (hl) bringInto(box, hl); else box.scrollTop = top * box.scrollHeight;
 }
 let markNo = 0;
 /** Marks the evidence on the original's pages and goes to it. False when it can't be shown there. */
@@ -3762,7 +3816,18 @@ async function markOriginal(quote, page = 0) {
       }
     });
   }
-  if (!first) {  // a scan has no words to mark on its picture: its page, when the text says which
+  if (!first && x.spots) for (const f of found) {  // a scan: the paragraph or table the words stand in, as the OCR placed it
+    const n = pageAt(x.text, f.start), at = pageSpan(x.text, n), p = o.pages[n - 1];
+    if (!at || !p) continue;
+    for (const b of blocksAt(x.spots[n - 1], x.text.slice(...at), f.start - at[0], f.end - at[0])) {
+      const el = document.createElement("span");
+      el.className = "orig-hl block";
+      el.style.cssText = `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%`;
+      p.el.append(el);
+      first ||= { el, n };
+    }
+  }
+  if (!first) {  // no place known on the picture: its page, when the text says which
     const n = page || pageAt(x.text, found[0].start) || (o.src.count === 1 ? 1 : 0);
     if (!n || n > o.pages.length) return false;
     const el = document.createElement("span");
@@ -3770,10 +3835,11 @@ async function markOriginal(quote, page = 0) {
     o.pages[n - 1].el.append(el);
     first = { el, n };
   }
-  const go = () => { o.box.scrollTop += first.el.getBoundingClientRect().top - o.box.getBoundingClientRect().top - o.box.clientHeight / 3;
-    o.box.scrollLeft += first.el.getBoundingClientRect().left - o.box.getBoundingClientRect().left - 40; };
-  go();
-  drawOriginal(o, first.n).then(() => { if (mine === markNo && orig === o) go(); }).catch(() => {});
+  // pages drawn later can push it away: it is brought back until the reviewer scrolls
+  o.keep = () => { if (mine === markNo && orig === o) bringInto(o.box, first.el); };
+  o.box.onwheel = o.box.onpointerdown = o.box.onkeydown = o.box.ontouchstart = () => { o.keep = null; };
+  o.keep();
+  drawOriginal(o, first.n).catch(() => {});
   return true;
 }
 /** Marks the evidence in the document's text and goes to it. */
@@ -3783,7 +3849,7 @@ function markText(quote, page = 0) {
   const { found } = findOn(text, quote, page);
   if (!found.length) return;
   view.innerHTML = noteHtml(text, found);
-  view.scrollTop += $("mark", view).getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
+  bringInto(view, $("mark", view), 0.2);
 }
 /** Shows a detail's evidence on the side that is open, the original or the text; it stands marked on the other one too. */
 async function showInNote(quote, quiet = false, page = 0) {
@@ -4137,7 +4203,7 @@ function codeCard(x, c, i) {
     (c.written || []).length ? `<span class="pill">Doctor wrote: ${esc([...new Set(c.written)].join(", "))}</span>` : ""].join("");
   const rows = [c.condition ? `<dt>Condition</dt><dd>${esc(c.condition)}</dd>` : "", c.reason ? `<dt>Why this code</dt><dd>${esc(c.reason)}</dd>` : "",
     (c.review_reasons || []).length ? `<dt>Please check</dt><dd>${c.review_reasons.map(esc).join("<br>")}</dd>` : "",
-    quotes.length ? `<dt>In the document</dt><dd>${quotes.map((q) => `<button type="button" class="quote-chip" data-q="${esc(q)}" title="Show this in the document">“${esc(q)}”</button>`).join("<br>")}</dd>` : ""].join("");
+    quotes.length ? `<dt><button type="button" class="quote-chip" data-q="${esc(quotes[0])}" title="Show this in the document">In the document</button></dt><dd>${quotes.map((q) => `<button type="button" class="quote-chip" data-q="${esc(q)}" title="Show this in the document">“${esc(q)}”</button>`).join("<br>")}</dd>` : ""].join("");
   const b = (k, text) => `<button type="button" data-kv="${k}" data-v="${k}" aria-pressed="${v === k}">${text}</button>`;
   return `<article class="cc ${v ? "v-" + v : ""}" data-code="${esc(c.code)}">
     <div class="cc-head"><span class="seq">${i + 1}</span><div class="cc-title"><div class="cc-code">${esc(c.code)}</div><div class="cc-desc">${esc(c.description)}</div>${hccTagsOf(x, c.code)}<div class="cc-pills">${pills}</div></div></div>
@@ -4453,7 +4519,7 @@ function renderResult(samePane = false) {
   box.innerHTML = `<div class="review">
     <aside class="card note-pane">
       <div class="np-head">${orig ? `<span class="seg np-view" role="group" aria-label="Show"><button type="button" data-nv="orig" aria-pressed="false">Original</button><button type="button" data-nv="text" aria-pressed="true">Text</button></span>
-        <button class="btn sm" type="button" id="np-zoom" aria-pressed="false" hidden>Larger</button>
+        <span class="seg" id="np-zoom" role="group" aria-label="Size of the original" hidden><button type="button" data-oz="-1" aria-label="Smaller">−</button><button type="button" data-oz="0" title="As wide as this side">Fit</button><button type="button" data-oz="1" aria-label="Larger">+</button></span>
         <button class="btn sm" type="button" id="np-pdf" title="Open the original in a new tab">New tab</button>` : "<h2>The document</h2>"}</div>
       <div class="note-view" id="note-view" tabindex="0" aria-label="The document's text"></div>
       <div class="orig-view" id="orig-view" tabindex="0" aria-label="The original document" hidden></div>
@@ -4484,7 +4550,8 @@ function renderResult(samePane = false) {
     </div>
     </div></div>`;
   $$("[data-nv]", box).forEach((b) => (b.onclick = () => { nvWant = b.dataset.nv; noteView(nvWant); }));
-  if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const big = $("#orig-view").classList.toggle("big"); e.currentTarget.setAttribute("aria-pressed", String(big)); if (evid?.id === x.id) markOriginal(evid.quote, evid.page); };
+  if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const k = e.target.closest("[data-oz]"); if (k) zoomOriginal(+k.dataset.oz); };
+  setZoom();
   if (pane) { $(".note-pane", box).replaceWith(pane); scrolls.forEach(([v, y]) => { v.scrollTop = y; }); }
   else $("#note-view").innerHTML = noteHtml(x.text);
   if ($("#np-pdf")) $("#np-pdf").onclick = () => viewPdf(x);
