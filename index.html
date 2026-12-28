@@ -960,6 +960,8 @@
       </div>
     </div>
 
+    <p class="sub" id="sent-line" role="status" style="margin:0 4px" hidden></p>
+
     <div class="pdf-q" id="pdf-q" hidden></div>
 
     <div class="card" id="scores" hidden>
@@ -1011,7 +1013,7 @@
   <form method="dialog" id="settings-form">
     <div class="dlg-head">
       <h2>Settings</h2>
-      <p class="sub" style="margin:0">Open the setup file Triman sent you, or enter the addresses and keys by hand. Each part can use its own server, or all can use the same one. Everything is kept in this browser only.</p>
+      <p class="sub" style="margin:0">Open the setup file Triman sent you, or enter the addresses and keys by hand. Each part can use its own server, or all can use the same one. Your documents and checks are kept in this browser, and go to these servers only.</p>
     </div>
     <div class="dlg-body">
       <label class="field">Your name<input type="text" id="s-name" autocomplete="name" placeholder="Your name"><small>Shown on your results.</small></label>
@@ -1021,6 +1023,7 @@
         <p class="sub" style="margin:0">Finds the medical details in each document and raises suspected conditions. It also recommends ICD-10 and HCC codes, unless a coding server is set below.</p>
         <label class="field">Address<input type="text" inputmode="url" id="s-hide-url" spellcheck="false" autocomplete="off" placeholder="Paste the server's address (it starts with https://)"><small>Use the https address: it handles many documents at once. A plain http address takes only a few at a time.</small></label>
         <label class="field">Key<input type="password" id="s-hide-key" autocomplete="off" spellcheck="false" placeholder="Paste the key here"></label>
+        <label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" id="s-share" style="margin-top:4px"><span>Send my checks to this server as I make them<br><small class="sub">Your corrections, with the patients' details they are about, go to this address only. You then don't need to send any results file.</small></span></label>
         <div class="check"><span class="sub" id="s-hide-result"></span><button class="btn sm" id="s-hide-test" type="button">Check again</button></div>
         <details class="fold"><summary>Advanced</summary><label class="field" style="margin-top:10px">Model<select id="s-hide-model"><option value="">Filled in once the server is checked</option></select></label></details>
       </section>
@@ -1082,7 +1085,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "aae53eed2b74" };
+const APP = { version: "2.0.9", build: "b69a31691c20" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1148,6 +1151,7 @@ function renderConn() {
 }
 function openSettings() {
   $("#s-name").value = settings.name;
+  $("#s-share").checked = !settings.shareOff;
   $("#s-hide-url").value = hideApi(); $("#s-hide-key").value = settings.hideKey || "";
   $("#s-ocr-url").value = settings.ocrUrl || ""; $("#s-ocr-key").value = settings.ocrKey || "";
   $("#s-icd-url").value = settings.icdUrl || ""; $("#s-icd-key").value = settings.icdKey || "";
@@ -1368,7 +1372,7 @@ $("#open-settings").onclick = openSettings;
 document.addEventListener("click", (e) => { if (e.target.closest("[data-open-settings]")) openSettings(); });
 $("#settings-dlg").addEventListener("close", () => {
   if ($("#settings-dlg").returnValue !== "save") return;
-  settings = { hideModelPicked: modelPicked, name: $("#s-name").value.trim(),
+  settings = { hideModelPicked: modelPicked, name: $("#s-name").value.trim(), shareOff: !$("#s-share").checked,
     hideUrl: normUrl($("#s-hide-url").value), hideKey: $("#s-hide-key").value.trim(), hideModel: $("#s-hide-model").value || MODEL,
     ocrUrl: normUrl($("#s-ocr-url").value), ocrKey: $("#s-ocr-key").value.trim(), ocrModel: $("#s-ocr-model").value,
     icdUrl: normUrl($("#s-icd-url").value), icdKey: $("#s-icd-key").value.trim() };
@@ -2437,7 +2441,7 @@ let queueLoaded = false, queueTimer = null;
 const savedSig = new Map();  // what each document looked like when it was last saved, so only changed ones are written
 const keepIt = (x) => (x.src === "folder" ? x.state !== "removed" : !!x.text);
 // rev: counts every change to a document's checks, so each mark is saved
-const sigOf = (x) => [x.state, x.msg, (x.text || "").length, x.result ? 1 : 0, x.rev || 0, x.pages || 0, x.first || 0, x.auto ? 1 : 0, x.failed ? 1 : 0, x.ms || 0, x.root || ""].join("|");
+const sigOf = (x) => [x.state, x.msg, (x.text || "").length, x.result ? 1 : 0, x.rev || 0, x.pages || 0, x.first || 0, x.auto ? 1 : 0, x.failed ? 1 : 0, x.ms || 0, x.root || "", x.sentRev || 0].join("|");
 function saveQueue() {
   if (!queueLoaded) return;  // never write over the saved list before it has been read
   clearTimeout(queueTimer);
@@ -2464,6 +2468,70 @@ function writeQueue() {
 // a check made in the last instant before the tab is closed or hidden is written at once
 addEventListener("pagehide", () => { if (queueLoaded && queueTimer) { clearTimeout(queueTimer); writeQueue(); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && queueLoaded && queueTimer) { clearTimeout(queueTimer); writeQueue(); } });
+
+// ---------------------------------------------------------------- the checks go to HIDE's server as they are made
+// Each document's checks, whole, a few seconds after its last change; HIDE files them (hide/reviews.py) and no model reads
+// them. What a document last sent is saved with it (sentRev), so checks made without a connection, or before a tab was
+// closed, go the next time the bench is open. They go to the address in Settings and nowhere else.
+const SEND_AFTER = 3000, SEND_MOST = 18e6;
+const sending = { busy: false, until: 0, why: "", seen: new Map() };
+const unsent = (x) => !!x.result && !!x.review && (x.rev || 0) > 0 && x.rev !== x.sentRev && (hasChecks(x) || (x.sentRev || 0) > 0);
+const said = (k) => !/^not (?:checked|decided)/i.test(k.check ?? k.decision ?? "");
+/** What the tester said about one document: only what was checked, corrected or added, with HIDE's words for it. */
+function checksOf(x) {
+  const d = reportData([x]).documents[0], out = { name: d.name, pages: d.pages, model: d.model, checked: d.checked, comment: d.comment };
+  for (const k of ["details", "codes", "suspects", "stated_conditions", "left_out"]) out[k] = d[k].filter(said);
+  for (const k of ["missed", "codes_missed", "suspects_missed", "stated_missed"]) out[k] = d[k];
+  return { ...out, listed: { details: d.details.length, codes: d.codes.length, suspects: d.suspects.length, stated_conditions: d.stated_conditions.length } };
+}
+async function sendChecks(x) {
+  const rev = x.rev, done = x.state === "done";
+  const review = { key: (x.key || `${x.via || "doc"}:${x.id}:${docName(x)}`).replace(/^review:/, ""), tester: settings.name, at: Date.now(), state: x.state, bench: `${APP.version} ${APP.build}`,
+    checks: checksOf(x), review: x.review };
+  if (done) { await loadCodes().catch(() => {}); review.training = trainingOf(x).lines; }
+  let body = JSON.stringify({ model: hideModel(), review });
+  if (body.length > SEND_MOST && done) { delete review.training; body = JSON.stringify({ model: hideModel(), review }); }  // the export button still gives them
+  const r = await fetch(hideApi() + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + hideKey() }, body, signal: AbortSignal.timeout(120000) });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok && JSON.parse(j.choices?.[0]?.message?.content || "{}").checks !== undefined) { x.sentRev = rev; saveQueue(); return; }
+  const code = j?.error?.code || "";
+  throw Object.assign(new Error(r.status === 401 ? "the server didn't accept your key: check it in Settings" : r.status === 403 ? "your key is paused, or isn't allowed to use HIDE: ask Triman"
+    : code === "invalid_document" || r.status === 501 || r.ok ? "HIDE on the server can't take them yet" : code === "invalid_review" || r.status === 413 ? "one document's checks were refused" : "the server is busy or away"),
+  { only: code === "invalid_review" || r.status === 413, wait: r.status === 503 || r.status === 429 ? Math.min(600, Math.max(20, +r.headers.get("Retry-After") || 60)) : 300 });
+}
+function drawSent() {
+  const line = $("#sent-line"), left = docs.filter(unsent).length, any = left || docs.some((x) => x.sentRev);
+  line.hidden = !any || settings.shareOff;
+  if (line.hidden) return;
+  const what = `${num(left)} document${left === 1 ? "'s" : "s'"} checks`;
+  const text = !left ? "✓ All your checks are sent. You don't need to send a file."
+    : !hideReady() ? `${what} aren't sent: open Settings and enter HIDE's address and key.` : !settings.name ? `${what} aren't sent: enter your name in Settings.`
+    : sending.why ? `${what} not sent yet: ${sending.why}. They're saved here, and the bench keeps trying.` : `Sending ${what}…`;
+  if (line.textContent !== text) line.textContent = text;
+}
+async function sendTick() {
+  if (!queueLoaded || sending.busy) return;
+  drawSent();
+  if (settings.shareOff || !hideReady() || !settings.name || Date.now() < sending.until) return;
+  const now = Date.now();
+  const x = docs.find((d) => {  // the first one left alone for a moment, so a word being typed isn't sent letter by letter
+    if (!unsent(d)) return false;
+    const s = sending.seen.get(d.id);
+    if (!s || s.rev !== d.rev) { sending.seen.set(d.id, { rev: d.rev, at: now }); return false; }
+    return now - s.at >= SEND_AFTER;
+  });
+  if (!x) return;
+  sending.busy = true;
+  try { await sendChecks(x); sending.why = ""; sending.until = 0; }
+  catch (err) {
+    if (err?.only) sending.seen.set(x.id, { rev: x.rev, at: Date.now() + 600000 });  // this one alone waits; the others go on
+    else sending.until = Date.now() + (err?.wait || 60) * 1000;
+    sending.why = err?.wait ? err.message : "the server can't be reached";
+  }
+  finally { sending.busy = false; drawSent(); }
+}
+setInterval(sendTick, 1000);
+addEventListener("online", () => { sending.until = 0; });
 
 // A zip file with nothing compressed, written and read by the bench itself: the results workbook (an .xlsx is a zip of
 // XML) and the review file. A Blob entry (an original PDF) is read once for its checksum and never held in memory.
