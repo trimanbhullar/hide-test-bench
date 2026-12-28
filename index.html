@@ -642,6 +642,21 @@
   #result .summary b.who { display: block; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 6px; }
   #result .summary span { display: inline-block; margin-right: 18px; font-size: 14.5px; white-space: nowrap; }
   #result .doc-state { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
+  .enc { margin-bottom: 14px; }
+  .enc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+  .enc-head h3 { margin: 0; }
+  .enc-head .spacer { flex: 1; }
+  .enc-list { display: grid; gap: 2px; max-height: 264px; overflow: auto; position: relative; }
+  .enc-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-radius: 10px; background: none; color: var(--text); font: 400 14px/1.35 var(--body); padding: 8px 12px; cursor: pointer; }
+  .enc-row:hover { background: var(--surface-2); }
+  .enc-row[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+  .enc-row .grow { flex: 1; min-width: 0; }
+  .enc-row b { display: block; font-weight: 600; }
+  .enc-row .sub { display: block; }
+  .enc-row .count { flex: none; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; background: none; }
+  .enc-row .count.good { color: var(--good); }
+  .enc-row .count.bad { color: var(--critical); }
+  .enc-now { margin: 14px 0 2px; font-size: 19px; }
   #result .jump { gap: 6px; margin: 18px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
   #result .jump button { border: 0; background: var(--surface-2); padding: 5px 12px; font-size: 13px; }
   #result .jump button:hover { background: var(--surface-3); }
@@ -986,6 +1001,7 @@
     <span class="tally" id="tally"></span>
     <span class="spacer"></span>
     <button class="btn ghost sm" id="discard" type="button">Clear my checks</button>
+    <button class="btn" id="train" type="button" title="Download this document with your checked answers, to fine-tune a model" hidden>Export for fine-tuning</button>
     <button class="btn" id="mark-rest" type="button">Mark the unchecked details and codes right</button>
     <button class="btn primary" id="finish" type="button">Finish this document</button>
   </div>
@@ -1066,7 +1082,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "3d9c55eda85c" };
+const APP = { version: "2.0.9", build: "aae53eed2b74" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2356,7 +2372,7 @@ function drawDocs() {
       ${x.id === curId && x.state === "found" ? `<span class="pill accent">Open</span>` : pillOf(x)}
       <span class="acts">
         ${x.state === "found" ? `<button class="btn sm soft" type="button" data-pdf-open="${x.id}">${x.id === curId ? "Go back to it" : "Check this document"}</button>` : ""}
-        ${x.state === "done" ? `<button class="btn sm" type="button" data-pdf-open="${x.id}">Open</button>` : ""}
+        ${x.state === "done" ? `<button class="btn sm" type="button" data-pdf-open="${x.id}">Open</button><button class="btn sm" type="button" data-train="${x.id}" title="Download this document with your checked answers, to fine-tune a model">Export for fine-tuning</button>` : ""}
         ${waitsTurn(x) && !paused && long ? `<button class="btn sm" type="button" data-q-first="${x.id}">Do this one next</button>` : ""}
         ${x.state === "failed" ? `<button class="btn sm soft" type="button" data-pdf-retry="${x.id}">Try again</button>` : ""}
         ${x.state === "error" && x.src === "folder" ? `<button class="btn sm soft" type="button" data-q-reopen="${x.id}">Try again</button>` : ""}
@@ -2608,6 +2624,91 @@ const GROUPS = [
 ];
 const GROUP = Object.fromEntries(GROUPS.map((g) => [g[0], g]));
 const NAMED = { patient: PT_FIELD, encounter: DATE_FIELD };  // groups whose "What" is one of a fixed few
+// ---------------------------------------------------------------- a document with several encounters
+// HIDE reads a long file visit by visit and says which visits each thing stands in ("visits", "found_in", or the visit of
+// its evidence). The reviewer then checks one encounter at a time. Something in several shows in each, and is checked once.
+
+/** The visits something stands in, by their ids. */
+const visitIds = (r) => [...new Set([...(Array.isArray(r?.visits) ? r.visits : []), ...(Array.isArray(r?.found_in) ? r.found_in.map((f) => f?.visit) : []), r?.visit,
+  ...(Array.isArray(r?.evidence) ? r.evidence.map((e) => e?.visit) : [])].filter((v) => v != null && v !== "").map(String))];
+const encKept = new WeakMap();
+/** The document's encounters, oldest first: [{ id, ids, date, to, title, pages, other }], or [] when it isn't divided.
+    A long visit that HIDE read in parts is one encounter. */
+function encountersOf(res) {
+  if (!res) return [];
+  if (encKept.has(res)) return encKept.get(res);
+  const by = new Map();
+  for (const v of Array.isArray(res.visits) ? res.visits : []) {
+    if (!v || v.id == null) continue;
+    const key = v.of > 1 ? `${v.date}|${v.to}|${v.kind}|${v.other_patient || ""}` : `id ${v.id}`, have = by.get(key), pages = (Array.isArray(v.pages) ? v.pages : []).map(Number).filter(Boolean);
+    if (have) { have.ids.add(String(v.id)); have.pages.push(...pages); have.read &&= v.read !== false; }
+    else by.set(key, { id: String(v.id), ids: new Set([String(v.id)]), date: v.date || "", to: v.to && v.to !== v.date ? v.to : "", title: String(v.title || "Encounter"), pages, other: !!v.other_patient, read: v.read !== false });
+  }
+  const list = by.size > 1 ? [...by.values()].sort((a, b) => (!a.date) - (!b.date) || a.date.localeCompare(b.date)) : [];
+  list.forEach((e) => e.pages.sort((a, b) => a - b));
+  encKept.set(res, list);
+  return list;
+}
+const encShown = new Map();  // document id -> the encounter shown: its id, "all" (the whole document) or "none" (what no encounter claims)
+/** The encounter shown now: { id, ids, ... }, { id: "none" }, or null for the whole document. */
+function encOf(x) {
+  const list = encountersOf(x?.result);
+  if (!list.length) return null;
+  const id = encShown.get(x.id) ?? list[0].id;
+  return id === "all" ? null : id === "none" ? { id } : list.find((e) => e.id === id) || list[0];
+}
+const inEnc = (enc, ids) => !enc || (enc.id === "none" ? !ids?.length : (ids || []).some((v) => enc.ids.has(v)));
+/** What the reviewer adds belongs to the encounter shown. */
+const addedIn = (x) => { const e = encOf(x); return e && e.id !== "none" ? { visit: e.id } : {}; };
+const niceDay = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : d || ""; };
+const encDays = (e) => (e.date ? niceDay(e.date) + (e.to ? " to " + niceDay(e.to) : "") : "No date");
+/** "Pages 3 to 7, 12". */
+function encPages(e) {
+  const runs = [];
+  for (const n of [...new Set(e.pages)]) { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); }
+  const words = runs.slice(0, 3).map(([a, b]) => (a === b ? a : `${a} to ${b}`)).join(", ") + (runs.length > 3 ? " and more" : "");
+  return !runs.length ? "" : (e.pages.length === 1 ? "Page " : "Pages ") + words;
+}
+/** How much of each encounter is checked: Map(id -> { all, done, bad }), "none" and "all" too. */
+function encCounts(x) {
+  const list = encountersOf(x.result), rv = x.review || {}, of = new Map(), out = new Map([["all", { all: 0, done: 0, bad: 0 }], ["none", { all: 0, done: 0, bad: 0 }], ...list.map((e) => [e.id, { all: 0, done: 0, bad: 0 }])]);
+  for (const e of list) for (const v of e.ids) of.set(v, e.id);
+  const add = (ids, m, bad) => { const to = new Set((ids || []).map((v) => of.get(v)).filter(Boolean)); for (const k of ["all", ...(to.size ? to : ["none"])]) { const c = out.get(k); c.all++; if (m) c.done++; if (bad) c.bad++; } };
+  for (const e of entries(x.result)) { const m = rv.marks?.[e.key]; add(e.visits, m, m?.verdict === "wrong"); }
+  for (const c of codesOf(x.result)) { const m = rv.codes?.[c.code]; add(visitIds(c), m, ["wrong", "replace"].includes(m?.verdict)); }
+  statedOf(x.result).forEach((c, i) => { const m = rv.named?.[i]; add(c.visits, m, m?.verdict === "wrong"); });
+  suspectsOf(x.result).forEach((c, i) => { const m = rv.suspects?.[i]; add(c.visits, m, m?.verdict === "disagree"); });
+  return out;
+}
+/** The list of encounters above the results; empty for a document that isn't divided. */
+function encBar() {
+  const x = cur(), box = $("#result .enc");
+  if (!x || !box) return;
+  const list = encountersOf(x.result), now = encOf(x), counts = encCounts(x), at = list.indexOf(now), top = $(".enc-list", box)?.scrollTop;
+  const row = (id, name, sub, on) => { const c = counts.get(id), done = c.all && c.done === c.all;
+    return `<button type="button" class="enc-row" data-enc="${esc(id)}" aria-pressed="${on}"><span class="grow"><b>${esc(name)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</span><span class="count ${c.bad ? "bad" : done ? "good" : ""}">${done ? "✓ " : ""}${num(c.done)} of ${num(c.all)}</span></button>`; };
+  const finishedOnes = list.filter((e) => { const c = counts.get(e.id); return c.done === c.all; }).length;
+  box.innerHTML = `<div class="enc-head"><h3>Encounters <span class="count">${num(list.length)}</span></h3><span class="sub">${num(finishedOnes)} of ${num(list.length)} fully checked</span>
+      <span class="spacer"></span><button class="btn sm" type="button" data-enc-step="-1" ${at > 0 ? "" : "disabled"}>Previous</button><button class="btn sm" type="button" data-enc-step="1" ${at >= 0 && at < list.length - 1 ? "" : "disabled"}>Next</button></div>
+    <div class="enc-list" tabindex="0" role="group" aria-label="Encounters in this document">${list.map((e) => row(e.id, encDays(e), [e.title, encPages(e), e.other ? "may be another person's" : "", e.read ? "" : "couldn't be read"].filter(Boolean).join(" · "), e === now)).join("")}
+      ${counts.get("none").all ? row("none", "Not tied to an encounter", "The patient's own details, and what HIDE couldn't place", now?.id === "none") : ""}
+      ${row("all", "The whole document", "Everything together, with the HCC codes", !now)}</div>`;
+  if (top != null) $(".enc-list", box).scrollTop = top;
+}
+/** Shows one encounter (or "all", "none"), and its first page beside it. */
+function showEnc(x, id, jump = true) {
+  encShown.set(x.id, id); active = 0;
+  renderResult(true);
+  const row = $('#result .enc-row[aria-pressed="true"]'), list = $("#result .enc-list");
+  if (row && list) list.scrollTop = row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
+  const n = jump && encOf(x)?.pages?.[0];
+  if (!n) return;
+  const brk = $$("#note-view .pg-break").find((b) => b.textContent === `Page ${n}`), note = $("#note-view");
+  if (brk && !note.hidden) note.scrollTop += brk.getBoundingClientRect().top - note.getBoundingClientRect().top;
+  const page = orig?.id === x.id && orig.pages[n - 1]?.el, view = $("#orig-view");
+  if (page && !view.hidden) view.scrollTop += page.getBoundingClientRect().top - view.getBoundingClientRect().top;
+}
+
 /** Every detail of one answer, in the order shown: { key, g (group), v: { part: text as shown }, quote, from }.
     The key is the detail's place in HIDE's answer ("labs:3", "patient:name"), which never changes once saved. */
 const entryCache = new WeakMap();
@@ -2622,7 +2723,7 @@ function entries(res) {
     if (!r || typeof r !== "object") return;
     const v = Object.fromEntries(cols.map(([c]) => [c, r[c] == null ? "" : String(r[c])]));
     if (g === "vitals") v.name = VITAL[v.name] || v.name;
-    out.push({ key: `${g}:${i}`, g, v, quote: r.quote || "", from: "", page: +r.page || 0 });
+    out.push({ key: `${g}:${i}`, g, v, quote: r.quote || "", from: "", page: +r.page || 0, visits: visitIds(r) });
   });
   entryCache.set(res, out);
   return out;
@@ -2677,12 +2778,12 @@ function tally(x) {
 /** HIDE's suspected conditions for a document: [{ condition, strength, why, evidence: [{ quote, kind }] }]. */
 function suspectsOf(res) {
   return (Array.isArray(res?.suspects) ? res.suspects : []).filter((u) => u && typeof u === "object" && typeof u.condition === "string")
-    .map((u) => ({ condition: u.condition, strength: u.strength === "strong" ? "strong" : "moderate", why: String(u.why || ""), source: String(u.source || ""), question: String(u.question || ""), doubt: String(u.doubt || ""),
+    .map((u) => ({ condition: u.condition, strength: u.strength === "strong" ? "strong" : "moderate", why: String(u.why || ""), source: String(u.source || ""), question: String(u.question || ""), doubt: String(u.doubt || ""), visits: visitIds(u),
       evidence: (Array.isArray(u.evidence) ? u.evidence : []).filter((e) => e && typeof e.quote === "string").map((e) => ({ quote: e.quote, kind: String(e.kind || "other") })) }));
 }
 /** The conditions the document names itself, as HIDE saw them: [{ condition, quote }]. Never suspects. */
 const statedOf = (res) => (Array.isArray(res?.stated_conditions) ? res.stated_conditions : []).filter((c) => c && typeof c.condition === "string")
-  .map((c) => ({ condition: c.condition, quote: typeof c.quote === "string" ? c.quote : "" }));
+  .map((c) => ({ condition: c.condition, quote: typeof c.quote === "string" ? c.quote : "", visits: visitIds(c) }));
 const SUS_CHECK = (m) => (!m ? "Not checked" : m.verdict === "agree" ? "Reasonable" : m.stated ? "Already stated in the document" : "Not reasonable");
 /** Why a named condition is wrong. "twice": the condition is right, the second row isn't. */
 const NAMED_WHY = { denied: "Denied, ruled out or only screened for", maybe: "Only possible or suspected", family: "A relative's, not the patient's", past: "Resolved: the patient no longer has it",
@@ -2691,7 +2792,7 @@ const NAMED_CHECK = (m) => (!m ? "Not checked" : m.verdict === "correct" ? "Righ
 const namedWhy = (m) => (m?.verdict === "wrong" ? NAMED_WHY[m.why] || "" : "");
 /** What stands in the document by a name HIDE knows but is in none of its details: [{ g, what, quote }]. */
 const unreadOf = (res) => (Array.isArray(res?.unread) ? res.unread : []).filter((u) => u && GROUP[u.kind] && !NAMED[u.kind] && (u.what || u.quote))
-  .map((u) => ({ g: u.kind, what: String(u.what || ""), quote: String(u.quote || u.what || "") }))
+  .map((u) => ({ g: u.kind, what: String(u.what || ""), quote: String(u.quote || u.what || ""), visits: visitIds(u) }))
   // the same words once: the longest ("atorvastatin 20 mg"), and a colonoscopy as a procedure, not as imaging too
   .filter((u, i, all) => !all.some((o, k) => k !== i && o.quote === u.quote && o.what.toLowerCase().includes(u.what.toLowerCase())
     && (o.what.length > u.what.length || (o.g === u.g ? k < i : o.g === "procedures" || (u.g !== "procedures" && k < i)))));
@@ -3025,6 +3126,129 @@ async function copySummary() {
   try { await navigator.clipboard.writeText(text); toast("Summary copied: paste it into your email."); } catch { toast("Couldn't copy. Select the numbers and copy them by hand.", "err"); }
 }
 
+// ---------------------------------------------------------------- one checked document, to fine-tune a model
+// JSON Lines: one example a line, { messages: [system, user, assistant] }, the form fine-tuning tools read. The details
+// are asked for in HIDE's own words (the build copies them from hide/extract.py). A wrong or half answer teaches the
+// mistake, so an example is written only when everything in it was checked: the rest is left out, and counted.
+
+const HIDE_ASKS = {"system": "You extract structured medical details from the OCR text of a clinical document, for automated processing. Capture every detail of the kinds asked for, everywhere in the text (headers, tables, narrative, lists), and nothing else. Report only what the text states, exactly as written: never infer, normalize, convert, total or add anything. Each item has a \"quote\": the exact words from the text it comes from, short (one line or one table row). Leave a field \"\" when the text doesn't give it.\n\n{kinds}\n\nEach item appears once.", "user": "Part {n} of {total} of the document (OCR text):\n<<<\n{text}\n>>>", "groups": [["- labs: every laboratory result (blood, urine, stool, cultures, pathology and genetic values), each test its own item, also when repeated on another date. test, value and unit as written; flag as written (\"H\", \"L\", \"high\", \"critical\", \"abnormal\", \"*\") or \"\"; reference_range; date. Not vitals, not imaging.\n- vitals: every vital sign or body measurement (blood pressure, pulse/heart rate, respiratory rate, temperature, oxygen saturation, oxygen flow, weight, height, BMI, head circumference, pain score, blood glucose by fingerstick): name as written, value, unit, date.\n- imaging: every imaging study and other test read by a physician (X-ray, CT, MRI, ultrasound, echocardiogram, ECG/EKG, Holter, stress test, nuclear, PFT, sleep study, endoscopy, colonoscopy, biopsy findings): study, body_part, date, findings, impression - in the document's words.", ["labs", "vitals", "imaging"]], ["- procedures: procedures and surgeries performed, scheduled or in the patient's history, also bedside ones (splinting, casting, wound repair, injections, incision and drainage); not lab draws, not imaging: name, date, status (\"performed\", \"scheduled\", \"history\" or \"\").\n- medications: every medication listed (home, inpatient, discharge, given in the office, injections, infusions, supplements): name, dose, route, frequency as written; status \"active\", \"new\", \"changed\", \"discontinued\", \"held\", \"as needed\", \"given\" or \"\".\n- allergies: substance and reaction (\"NKDA\" or \"no known allergies\" is one item with substance \"No known allergies\").\n- immunizations: vaccine, date, status (\"given\", \"due\", \"declined\", \"history\" or \"\").\n- providers: every clinician and care organization named as caring for the patient: name, role (\"attending\", \"primary care\", \"referring\", \"consulting\", \"ordering\", \"signing\", \"surgeon\", \"nurse\", \"other\"), specialty, organization. Not the patient, not family members.\n- encounter: facts about this visit or stay, each its own item: field (\"facility\", \"department\", \"visit type\", \"chief complaint\", \"reason for referral\", \"admission source\", \"discharge disposition\", \"insurance\", \"room\"), value.\n- social_history: tobacco, alcohol, drug use, occupation, living situation, marital status, exercise, diet: item, detail.\n- family_history: relative, condition.\n- devices: implanted or attached devices and lines (pacemaker, defibrillator, stent, joint replacement, catheter, port, ostomy, feeding tube, CPAP, oxygen equipment): device, detail.\n- care_plan: orders, referrals, follow-up appointments, pending results, code status and advance directives: kind (\"order\", \"referral\", \"follow-up\", \"pending result\", \"code status\", \"advance directive\", \"instruction\"), detail, date.", ["procedures", "medications", "allergies", "immunizations", "providers", "encounter", "social_history", "family_history", "devices", "care_plan"]]]};  // { system, user, groups: [[instructions, [kinds]], ...] }
+const TRAIN_PART = 24000;  // characters in one example, about 7,000 tokens: most documents are one
+const TRAIN_ASK = {
+  named: `You read the OCR text of a clinical document. List every condition the document itself names as the patient's own. Leave out what is denied, ruled out, only possible, resolved or a relative's, and symptoms, findings, tests and procedures. Each condition has a "quote": the exact words that name it. Answer with JSON: {"named_conditions": [{"quote": "", "condition": ""}]}`,
+  codes: `You are an ICD-10-CM coder. Read the OCR text of a clinical document and give every ICD-10-CM code it supports, at the highest specificity the text documents, and no other. Answer with JSON: {"icd10_codes": [{"code": "", "description": ""}]}`,
+  suspects: `You are a clinical documentation specialist. Read the OCR text of a clinical document and list the conditions its facts point to but which it never names as a diagnosis: questions for the provider, not diagnoses. "why" says in a sentence or two how the evidence points to it. Answer with JSON: {"suspected_conditions": [{"condition": "", "why": ""}]}`,
+};
+/** The text in parts of at most `size`, cut at a new page when one is near the end, else at a line: [[start, end], ...]. */
+function trainParts(text, size = TRAIN_PART) {
+  const out = [];
+  for (let at = 0; at < text.length;) {
+    let end = Math.min(text.length, at + size);
+    if (end < text.length) {
+      const page = text.lastIndexOf("\n=== Page ", end), line = text.lastIndexOf("\n", end);
+      if (page > at + size / 2) end = page + 1; else if (line > at) end = line + 1;
+    }
+    out.push([at, end]); at = end;
+  }
+  return out;
+}
+/** One checked document as examples: { lines, left (examples left out), unplaced (added items whose place in a long document isn't known) }. */
+function trainingOf(x) {
+  const text = x.text, res = x.result, rv = x.review || {}, parts = trainParts(text), one = parts.length === 1, OUT_OF = { visit: "encounter" };
+  const tasks = [...HIDE_ASKS.groups.map((g, i) => "details" + i), ...(Array.isArray(res.stated_conditions) ? ["named"] : []), ...(res.coding ? ["codes"] : []), ...(Array.isArray(res.suspects) ? ["suspects"] : [])];
+  const got = parts.map(() => Object.fromEntries(tasks.map((t) => [t, []]))), no = new Set();
+  let unplaced = 0;
+  const partAt = (at) => parts.findIndex(([a, b]) => at >= a && at < b);
+  const squash = (s) => s.replace(/\s+/g, " ").trim();
+  /** The places a quote stands: [{ part, quote }]; a whole line said again in another part counts there too. */
+  const places = (quote, page) => {
+    const f = quote ? findOn(text, quote, page).found : [];
+    if (!f.length) return [];
+    const words = text.slice(f[0].start, f[f.length - 1].end), said = words.length <= 300 ? words : text.slice(f[0].start, f[0].end).slice(0, 300);
+    const all = [{ part: partAt(f[0].start), quote: squash(said) }];
+    if (!page && said.length >= 12) parts.forEach(([a, b], i) => { if (i !== all[0].part && text.slice(a, b).includes(said)) all.push({ part: i, quote: squash(said) }); });
+    return all;
+  };
+  /** Where something the reviewer added stands: the line that holds it, or null. `must`: words that line has to have. */
+  const lineOf = (tries, must) => {
+    for (const t of tries.filter(Boolean)) {
+      const p = /^\s*(?:on\s+)?p(?:age|g)?\.?\s*\d+\s*$/i.test(t) ? null : findQuote(text, t);
+      if (!p?.found.length) continue;
+      const f = p.found[0], a = text.lastIndexOf("\n", f.start - 1) + 1, z = text.indexOf("\n", f.end), line = text.slice(a, z < 0 ? text.length : z);
+      if (/^=== Page/.test(line) || (must && !squash(line).toLowerCase().includes(squash(must).toLowerCase()))) continue;
+      return { part: partAt(f.start), quote: squash(line.length <= 300 ? line : text.slice(f.start, f.end).slice(0, 300)) };
+    }
+    return null;
+  };
+  const block = (task, at) => (at.length ? at.forEach((p) => no.add(p.part + task)) : parts.forEach((_, i) => no.add(i + task)));
+  const lost = (task) => { unplaced++; if (one) no.add("0" + task); };
+  // the medical details; the patient and the visit's dates are read by HIDE's rules, not by a model
+  const taskOf = (g) => "details" + HIDE_ASKS.groups.findIndex(([, kinds]) => kinds.includes(OUT_OF[g] || g));
+  for (const e of entries(res)) {
+    if (NAMED[e.g]) continue;
+    const m = rv.marks?.[e.key], task = taskOf(e.g);
+    if (m?.extra) continue;
+    const at = places(e.quote, e.page), sure = m && (m.verdict === "correct" || Object.keys(m.fix || {}).length);
+    if (!sure || !at.length) { block(task, at); continue; }
+    for (const p of at) got[p.part][task].push([OUT_OF[e.g] || e.g, { quote: p.quote, ...e.v, ...(m.verdict === "correct" ? {} : m.fix) }]);
+  }
+  for (const m of rv.missed || []) {
+    if (NAMED[m.g]) continue;
+    const cols = GROUP[m.g][3].map(([c]) => c), v = Object.fromEntries(cols.map((c) => [c, m.v[c] || ""])), task = taskOf(m.g), pair = cols.includes("value") || m.g === "social_history" || m.g === "family_history";
+    const p = lineOf([m.left != null && leftOf(res).find((l) => l.i === m.left)?.quote, m.where, pair && `${v[cols[0]]} ${v[cols[1]]}`, v[cols[0]]], pair ? v[cols[1]] : v[cols[0]]);
+    if (p) got[p.part][task].push([OUT_OF[m.g] || m.g, { quote: p.quote, ...v }]); else lost(task);
+  }
+  if (res.complete === false) HIDE_ASKS.groups.forEach((_, i) => block("details" + i, []));  // a part HIDE couldn't read
+  if (tasks.includes("named")) {
+    statedOf(res).forEach((c, i) => {
+      const m = rv.named?.[i], at = places(c.quote || c.condition);
+      if (m?.verdict === "wrong" && !m.fix && m.why && m.why !== "other") return;
+      if (!m || (m.verdict === "wrong" && !m.fix) || !at.length) { block("named", at); return; }
+      for (const p of at) got[p.part].named.push({ quote: p.quote, condition: m.fix && m.verdict === "wrong" ? m.fix : c.condition });
+    });
+    for (const m of rv.missedNamed || []) { const p = lineOf([m.where, m.condition]); if (p) got[p.part].named.push({ quote: p.quote, condition: m.condition }); else lost("named"); }
+  }
+  const partsOf = (quotes) => (one ? [{ part: 0 }] : [...new Set(quotes.flatMap((q) => places(q)).map((p) => p.part))].map((part) => ({ part })));
+  if (tasks.includes("codes")) {
+    const put = (at, code, title) => at.forEach((p) => got[p.part].codes.push({ code, description: title || CODES?.map.get(code)?.t || "" }));
+    for (const c of codesOf(res)) {
+      const m = rv.codes?.[c.code], at = partsOf([c.evidence || []].flat().filter(Boolean));
+      if (m?.verdict === "wrong") continue;
+      if (!m || (m.verdict === "replace" && !withList(m).length) || !at.length) { block("codes", at); continue; }
+      if (m.verdict === "replace") withList(m).forEach((k) => put(at, k)); else put(at, c.code, c.description);
+    }
+    for (const m of rv.missedCodes || []) { const p = one ? { part: 0 } : lineOf([m.reason, m.title]); if (p) put([p], m.code, m.title); else lost("codes"); }
+  }
+  if (tasks.includes("suspects")) {
+    suspectsOf(res).forEach((u, i) => {
+      const m = rv.suspects?.[i], at = partsOf(u.evidence.map((e) => e.quote));
+      if (m && m.verdict !== "agree") return;
+      if (!m || !at.length) block("suspects", at); else got[at[0].part].suspects.push({ condition: u.condition, why: u.why });
+    });
+    for (const m of rv.missedSuspects || []) { const p = one ? { part: 0 } : lineOf([m.why, m.condition]); if (p) got[p.part].suspects.push({ condition: m.condition, why: m.why || "" }); else lost("suspects"); }
+  }
+  const once = (list) => [...new Map(list.map((v) => [JSON.stringify(v), v])).values()], lines = [];
+  parts.forEach(([a, b], i) => tasks.forEach((task) => {
+    if (no.has(i + task)) return;
+    const d = task.startsWith("details") && HIDE_ASKS.groups[+task.slice(7)], list = once(got[i][task]);
+    const answer = d ? Object.fromEntries(d[1].map((k) => [k, list.filter(([g]) => g === k).map(([, v]) => v)])) : { [{ named: "named_conditions", codes: "icd10_codes", suspects: "suspected_conditions" }[task]]: task === "codes" ? [...new Map(list.map((c) => [c.code, c])).values()] : list };
+    const fill = (s, by) => s.replace(/\{(\w+)\}/g, (all, k) => (k in by ? by[k] : all));
+    lines.push(JSON.stringify({ messages: [{ role: "system", content: d ? fill(HIDE_ASKS.system, { kinds: d[0] }) : TRAIN_ASK[task] },
+      { role: "user", content: fill(HIDE_ASKS.user, { n: i + 1, total: parts.length, text: text.slice(a, b).trim() }) }, { role: "assistant", content: JSON.stringify(answer) }] }));
+  }));
+  return { lines, left: parts.length * tasks.length - lines.length, unplaced };
+}
+async function exportTraining(x) {
+  if (!x?.result || !x.text || x.state !== "done") { toast("Finish checking this document first.", "err"); return; }
+  await loadCodes().catch(() => {});
+  const { lines, left, unplaced } = trainingOf(x), s = (n) => (n === 1 ? "" : "s");
+  if (!lines.length) { toast("Nothing to export yet: every part of this document has something you haven't checked, or marked wrong without the right value. Open it, check the rest, then export again.", "err", 12000); return; }
+  saveBlob(new Blob([lines.join("\n") + "\n"], { type: "application/jsonl" }), `hide-training-document-${docs.indexOf(x) + 1}-${new Date().toISOString().slice(0, 10)}.jsonl`);
+  toast(`Downloaded ${num(lines.length)} training example${s(lines.length)} from this document.`
+    + (left ? ` ${num(left)} left out: something in ${left === 1 ? "it" : "them"} isn't checked, has no right value, or couldn't be found in the text.` : "")
+    + (unplaced ? ` ${num(unplaced)} thing${s(unplaced)} you added couldn't be found in the text, so ${unplaced === 1 ? "it isn't" : "they aren't"} in the file.` : "")
+    + " It holds the patient's details, so keep it safe.", left || unplaced ? "err" : "", 12000);
+}
+
 // ---------------------------------------------------------------- the review file: read here, checked somewhere else
 // One file with every document HIDE has read: its text, its details, the checks made so far and (when the bench can
 // open it) its original PDF, fax or picture. A reviewer opens it on their own bench and the documents are ready to check
@@ -3179,6 +3403,7 @@ $("#pdf-q").onclick = async (e) => {
     ocrHold = ""; pump();
   }
   else if (b.hasAttribute("data-pdf-open")) openItem(item("data-pdf-open"));
+  else if (b.hasAttribute("data-train")) exportTraining(item("data-train"));
   else if (b.hasAttribute("data-pdf-read")) readScans([item("data-pdf-read")]);
   else if (b.hasAttribute("data-pdf-retry")) { const x = item("data-pdf-retry"); x.state = "ready"; x.msg = ""; pump(); if (paused) toast("This document will be read when you press Resume."); }
   else if (b.hasAttribute("data-pdf-cancel")) { const x = item("data-pdf-cancel"); x.abort?.abort(); x.state = "scan"; x.auto = false; x.msg = ""; pump(); }
@@ -3838,7 +4063,7 @@ function hccTagsOf(x, code) {
   }).join("")}</div>`;
 }
 function codeCard(x, c, i) {
-  const m = x.review.codes[c.code] || {}, v = m.verdict || "", quotes = [c.evidence || []].flat().filter(Boolean);
+  const m = x.review.codes[c.code] || {}, v = m.verdict || "", enc = encOf(x), here = enc?.ids && (c.found_in || []).filter((f) => enc.ids.has(String(f.visit))).flatMap((f) => f.evidence || []), quotes = (here?.length ? here : [c.evidence || []].flat()).filter(Boolean);
   const pills = [sevPill(c.severity), c.confidence && CONF[c.confidence] ? `<span class="pill ${CONF[c.confidence][0]}">${CONF[c.confidence][1]}</span>` : "", c.needs_review ? '<span class="pill warn">Please check this one</span>' : "",
     c.part === "history" ? '<span class="pill">From the rest of the document</span>' : "", STATUS_TEXT[c.status] ? `<span class="pill">${STATUS_TEXT[c.status]}</span>` : "",
     (c.written || []).length ? `<span class="pill">Doctor wrote: ${esc([...new Set(c.written)].join(", "))}</span>` : ""].join("");
@@ -3865,26 +4090,27 @@ function hccBox(x) {
     return `<div class="glance"><h4>${esc(HCC.models[m].name)} <span class="count">${n}</span></h4>${list.map((h) => `<div class="hcc-row ${h.counted ? "" : "off"}"><b>HCC ${esc(h.hcc)}</b><span class="grow">${esc(h.label)}<br><span class="sub">${esc(h.codes.map((k) => k.code).join(", "))}${h.counted ? "" : ". " + esc(hccWhy(m, h))}</span></span></div>`).join("") || '<p class="sub">No HCC in this version.</p>'}</div>`;
   }).join("")}</div>`;
 }
-function codeSection(x) {
+function codeSection(x, enc = null) {
   const res = x.result, rv = x.review;
   if (!("coding" in res)) return "";  // read by the details-only model
-  const list = codesOf(res), rest = (res.conditions || []).filter((c) => !c.code), edges = res.coding?.edge_cases || [];
+  const list = codesOf(res).filter((c) => inEnc(enc, visitIds(c))), edges = (res.coding?.edge_cases || []).filter((e) => inEnc(enc, visitIds(e)));
+  const rest = (res.conditions || []).filter((c) => !c.code).map((c, i) => [c, i]).filter(([c]) => inEnc(enc, visitIds(c))), added = rv.missedCodes.map((m, i) => [m, i]).filter(([m]) => inEnc(enc, visitIds(m)));
   const quote = (q) => (q ? `<br><button type="button" class="quote-chip" data-q="${esc(q)}" title="Show this in the document">“${esc(q)}”</button>` : "");
   return `<section class="grp" data-g="codes"><div class="grp-head"><h3>Recommended ICD-10 codes <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-kc-add>+ Add a code HIDE missed</button></div>
     ${res.coding ? "" : '<div class="callout warn" style="margin-bottom:10px">The coding step did not finish for this document, so it has no codes. Read it again to try once more.</div>'}
     ${list.some((c) => c.severity) ? '<p class="sub">Most serious condition first. How serious is the AI\'s reading, only to put the list in order: it never changes a code. "Background" is a past condition, a status, a long-term medicine or family history.</p>' : ""}
-    <div class="codes">${list.map((c, i) => codeCard(x, c, i)).join("") || (res.coding ? '<p class="sub quiet-line">HIDE recommends no codes for this document.</p>' : "")}</div>
+    <div class="codes">${list.map((c, i) => codeCard(x, c, i)).join("") || (res.coding ? '<p class="sub quiet-line">HIDE recommends no codes here.</p>' : "")}</div>
     <div class="code-form" id="code-form" hidden><div class="codebox"><input type="text" id="kc-code" placeholder="Type the code, or words to search for it" aria-label="The missing code"><div class="code-check" id="kc-check"></div></div>
       <input type="text" id="kc-reason" placeholder="What in the document shows this code is needed?" aria-label="Reason"><button class="btn primary" type="button" data-kc-ok>Add this code</button></div>
-    ${rv.missedCodes.length ? `<ul class="item-list missed-list">${rv.missedCodes.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b class="mono">${esc(m.code)}</b> ${esc(m.title)}<br><span class="sub">${esc(m.reason)}</span></span><button class="btn sm" type="button" data-unkc="${i}">Remove</button></li>`).join("")}</ul>` : ""}
-    ${rest.length ? `<details class="fold" id="not-coded"><summary>Not coded (${rest.length})</summary><p class="sub">Conditions HIDE read but gives no code, and why. If one should be coded, add it to the list.</p><ul class="item-list one-list">${rest.map((c, i) => `<li class="one-row"><span class="grow"><b>${esc(cap(String(c.condition || "")))}</b>${c.needs_review ? ' <span class="pill warn">Please check</span>' : ""}<br><span class="sub">${esc(c.why_not_coded || "")}</span>${quote(c.quotes?.[0])}</span><button class="btn sm" type="button" data-kc-from="${i}">Add to codes</button></li>`).join("")}</ul></details>` : ""}
+    ${added.length ? `<ul class="item-list missed-list">${added.map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b class="mono">${esc(m.code)}</b> ${esc(m.title)}<br><span class="sub">${esc(m.reason)}</span></span><button class="btn sm" type="button" data-unkc="${i}">Remove</button></li>`).join("")}</ul>` : ""}
+    ${rest.length ? `<details class="fold" id="not-coded"><summary>Not coded (${rest.length})</summary><p class="sub">Conditions HIDE read but gives no code, and why. If one should be coded, add it to the list.</p><ul class="item-list one-list">${rest.map(([c, i]) => `<li class="one-row"><span class="grow"><b>${esc(cap(String(c.condition || "")))}</b>${c.needs_review ? ' <span class="pill warn">Please check</span>' : ""}<br><span class="sub">${esc(c.why_not_coded || "")}</span>${quote(c.quotes?.[0])}</span><button class="btn sm" type="button" data-kc-from="${i}">Add to codes</button></li>`).join("")}</ul></details>` : ""}
     ${edges.length ? `<details class="fold"><summary>Points to check about the codes (${edges.length})</summary><ul class="item-list">${edges.map((e) => `<li><span class="pill ${e.severity === "error" ? "bad" : e.severity === "warning" ? "warn" : ""}">${esc(cap(e.severity || "note"))}</span><span class="grow">${esc(e.message)}</span></li>`).join("")}</ul></details>` : ""}
   </section>
-  <section class="grp" data-g="hcc"><div class="grp-head"><h3>HCC codes, both versions</h3></div>
-    <p class="sub">From the codes above, as you leave them: your changes count at once. When two HCCs are of one family, CMS counts only the more severe one.</p><div id="hcc-box">${hccBox(x)}</div></section>`;
+  ${enc ? "" : `<section class="grp" data-g="hcc"><div class="grp-head"><h3>HCC codes, both versions</h3></div>
+    <p class="sub">From the codes above, as you leave them: your changes count at once. When two HCCs are of one family, CMS counts only the more severe one.</p><div id="hcc-box">${hccBox(x)}</div></section>`}`;
 }
 function redrawCode(x, code, focus) {
-  const list = codesOf(x.result), i = list.findIndex((c) => c.code === code), old = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
+  const list = codesOf(x.result).filter((c) => inEnc(encOf(x), visitIds(c))), i = list.findIndex((c) => c.code === code), old = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
   if (!old || i < 0) return;
   old.outerHTML = codeCard(x, list[i], i);
   const card = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
@@ -3938,7 +4164,7 @@ async function addCode(x) {
   if (!/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/.test(r.code)) { toast("Pick a code from the list, or type one, such as E11.9.", "err"); $("#kc-code").focus(); return; }
   if (!reason) { toast("Please add the reason: what in the document shows this code is needed?", "err"); $("#kc-reason").focus(); return; }
   if (codesOf(x.result).some((c) => c.code === r.code) || x.review.missedCodes.some((m) => m.code === r.code)) { toast(`${r.code} is already in the list.`, "err"); return; }
-  x.review.missedCodes.push({ code: r.code, title: r.title, reason });
+  x.review.missedCodes.push({ code: r.code, title: r.title, reason, ...addedIn(x) });
   changed(); keepScroll(renderResult);
   toast(`${r.code} added.`);
 }
@@ -3999,19 +4225,19 @@ function wholeSection(res) {
   return warn + understood + rec + quality;
 }
 /** The section of conditions: the ones the document names, and the suspected: HIDE's, the ones the reviewer added, and the form to add one. */
-function suspectSection(x) {
-  const res = x.result, rv = x.review, list = suspectsOf(res);
+function suspectSection(x, enc = null) {
+  const res = x.result, rv = x.review, here = (all) => all.map((c, i) => [c, i]).filter(([c]) => inEnc(enc, c.visits || visitIds(c))), list = here(suspectsOf(res));
   if (!Array.isArray(res.suspects)) return `<section class="grp" data-g="suspects"><div class="grp-head"><h3>Conditions</h3></div>
     <div class="callout">This document was read before HIDE listed conditions. <button class="btn sm" type="button" data-reread style="margin-left:8px">Read it again</button></div></section>`;
-  const added = rv.missedSuspects.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.why ? `<br><span class="sub">${esc(m.why)}</span>` : ""}</span>
+  const added = here(rv.missedSuspects).map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.why ? `<br><span class="sub">${esc(m.why)}</span>` : ""}</span>
     <button class="btn sm" type="button" data-unsus="${i}">Remove</button></li>`).join("");
-  const named = statedOf(res);
-  const namedAdded = rv.missedNamed.map((m, i) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span>
+  const named = here(statedOf(res));
+  const namedAdded = here(rv.missedNamed).map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span>
     <button class="btn sm" type="button" data-unnm="${i}">Remove</button></li>`).join("");
   return `<section class="grp" data-g="suspects">
     <div class="grp-head"><h3>Conditions named in the document <span class="count">${named.length}</span></h3><button class="add-link" type="button" data-nm-add>+ Add one HIDE missed</button></div>
     ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking at the conditions in this document, so some may be missing.</div>' : ""}
-    ${named.length ? `<div class="named-list">${named.map((c, i) => namedRow(c, i, rv.named[i])).join("")}</div>`
+    ${named.length ? `<div class="named-list">${named.map(([c, i]) => namedRow(c, i, rv.named[i])).join("")}</div>`
       : '<p class="sub quiet-line">HIDE found no condition that this document names. If it names one, add it.</p>'}
     ${namedAdded ? `<ul class="item-list missed-list">${namedAdded}</ul>` : ""}
     <div class="miss-form" id="named-form" hidden></div>
@@ -4020,7 +4246,7 @@ function suspectSection(x) {
     <div class="grp-head"><h3>Suspected conditions <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-sus-add>+ Add one HIDE missed</button></div>
     <p class="sus-intro"><b>These are questions, not diagnoses.</b> The document never names these conditions, but a medicine, a result or a finding in it points to them. HIDE raises them so a clinician can decide.
       Mark one <b>Reasonable</b> if the evidence is good enough to ask the provider about it, even if you aren't sure the patient has it. <b>Strong evidence</b> means at least two facts of different kinds, such as a medicine and a lab result; anything less is <b>moderate</b>. Signs with many other causes, such as using a cane, are shown but don't count.</p>
-    ${list.length ? `<div class="sus-list">${list.map((u, i) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
+    ${list.length ? `<div class="sus-list">${list.map(([u, i]) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
     ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a named condition, or evidence that isn't in the document.</p>` : ""}
     ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
     <div class="miss-form" id="sus-form" hidden></div>
@@ -4066,12 +4292,13 @@ function summaryLine(res) {
 function jumpBar() {
   const x = cur(), nav = $("#result .jump");
   if (!x || !nav) return;
-  const list = entries(x.result), marks = x.review.marks;
-  const sus = suspectsOf(x.result), sm = x.review.suspects || {}, nm = statedOf(x.result), nmm = x.review.named || {};
+  encBar();
+  const enc = encOf(x), list = entries(x.result).filter((e) => inEnc(enc, e.visits)), marks = x.review.marks, here = (all) => all.map((c, i) => [c, i]).filter(([c]) => inEnc(enc, c.visits));
+  const sus = here(suspectsOf(x.result)), sm = x.review.suspects || {}, nm = here(statedOf(x.result)), nmm = x.review.named || {};
   const chip = (to, title, all, done, bad) => `<button type="button" data-jump="${to}" class="${bad ? "has-bad" : all && done === all ? "all-done" : ""}">${title} <span class="count">${done}/${all}</span></button>`;
-  const kc = codesOf(x.result), km = x.review.codes || {};
-  nav.innerHTML = ("coding" in x.result ? chip("codes", "ICD-10 codes", kc.length, kc.filter((c) => km[c.code]).length, kc.some((c) => ["wrong", "replace"].includes(km[c.code]?.verdict))) + '<button type="button" data-jump="hcc">HCC codes</button>' : "") + (Array.isArray(x.result.suspects) ? chip("suspects", "Named conditions", nm.length, nm.filter((_, i) => nmm[i]).length, nm.some((_, i) => nmm[i]?.verdict === "wrong"))
-    + chip("suspected", "Suspected conditions", sus.length, sus.filter((_, i) => sm[i]).length, sus.some((_, i) => sm[i]?.verdict === "disagree")) : "") + GROUPS.map(([g, title]) => {
+  const kc = codesOf(x.result).filter((c) => inEnc(enc, visitIds(c))), km = x.review.codes || {};
+  nav.innerHTML = ("coding" in x.result ? chip("codes", "ICD-10 codes", kc.length, kc.filter((c) => km[c.code]).length, kc.some((c) => ["wrong", "replace"].includes(km[c.code]?.verdict))) + (enc ? "" : '<button type="button" data-jump="hcc">HCC codes</button>') : "") + (Array.isArray(x.result.suspects) ? chip("suspects", "Named conditions", nm.length, nm.filter(([, i]) => nmm[i]).length, nm.some(([, i]) => nmm[i]?.verdict === "wrong"))
+    + chip("suspected", "Suspected conditions", sus.length, sus.filter(([, i]) => sm[i]).length, sus.some(([, i]) => sm[i]?.verdict === "disagree")) : "") + GROUPS.map(([g, title]) => {
     const items = list.filter((e) => e.g === g);
     if (!items.length) return "";
     const done = items.filter((e) => marks[e.key]).length, bad = items.some((e) => marks[e.key]?.verdict === "wrong");
@@ -4097,13 +4324,15 @@ function leftOf(res) {
     const v = Object.fromEntries(cols.map(([c]) => [c, given[c] == null ? "" : String(given[c])]));
     if (!Object.values(v).some(Boolean)) v[cols[0][0]] = String(l.name || "");  // an older HIDE gave the name only
     if (l.kind === "vitals") v.name = VITAL[v.name] || v.name;
-    return { i, g: l.kind, v, name: String(l.name || ""), quote: String(l.quote || ""), why: l.why || "" };  // i: its place in HIDE's answer, which its check is kept by
+    return { i, g: l.kind, v, name: String(l.name || ""), quote: String(l.quote || ""), why: l.why || "", visits: visitIds(l) };  // i: its place in HIDE's answer, which its check is kept by
   }).filter(Boolean);
 }
 const LEFT_WHY = { invented: "The document doesn't say it", listed: "It's already listed above", other: "Not the patient's, or not relevant" };
+const LEFT_SAID = { value_not_in_quote: "Left out: these words don't say it", not_this_kind: "Left out: it isn't this kind of detail", general_text: "Left out: general advice, not about this patient",
+  conflicts: "Left out: the document also names an allergy", repeated: "Left out: listed already, with its date" };
 const LEFT_CHECK = (m) => (!m ? "Not decided" : m.verdict === "added" ? "Added by the reviewer" : "Rejected");
 const notFoundRow = (l, m) => `<div class="nf lo ${m ? "v-" + m.verdict : ""}" data-lo="${l.i}">
-    <span class="nf-name">${esc(inWords(l.g, l.v) || l.name || "(unnamed)")}</span><span class="nf-note">${m?.verdict === "added" ? "Added by you" : l.why === "value_not_in_quote" ? "Left out: these words don't say it" : "Left out: not found in the document"}</span>
+    <span class="nf-name">${esc(inWords(l.g, l.v) || l.name || "(unnamed)")}</span><span class="nf-note">${m?.verdict === "added" ? "Added by you" : LEFT_SAID[l.why] || "Left out: not found in the document"}</span>
     <span class="seg lo-do" role="group" aria-label="Does this detail belong here?">
       <button type="button" data-lo-do="add" aria-pressed="${m?.verdict === "added"}" ${m?.verdict === "added" ? "disabled" : ""}>${m?.verdict === "added" ? "Added" : "Add"}</button>
       <button type="button" data-lo-do="reject" aria-pressed="${m?.verdict === "rejected"}" ${m?.verdict === "added" ? "hidden" : ""}>${m?.verdict === "rejected" ? "Rejected" : "Reject"}</button></span>
@@ -4118,14 +4347,15 @@ const unreadRow = (u) => { const short = u.what.length <= 60 && !u.what.includes
     <button type="button" class="quote-chip" data-q="${esc(u.quote)}" title="Show this in the document">“${esc(u.quote)}”</button></div>`; };
 
 let active = 0;
-function renderResult() {
+function renderResult(samePane = false) {
   const box = $("#result"), x = cur();
   if (!x) { box.hidden = true; delete box.dataset.id; $("#actionbar").hidden = true; renderNav(); renderReviewEmpty(); return; }
   const fresh = box.dataset.id !== String(x.id);  // cards rise in once per document, not on every redraw
   box.dataset.id = x.id;
   box.classList.toggle("enter", fresh);
   if (fresh) setTimeout(() => box.classList.remove("enter"), 1000);
-  const res = x.result, rv = (x.review ||= newReview()), list = entries(res), orig = hasOriginal(x);
+  const res = x.result, rv = (x.review ||= newReview()), enc = encOf(x), list = entries(res).filter((e) => inEnc(enc, e.visits)), orig = hasOriginal(x);
+  const pane = samePane === true && !fresh && $(".note-pane", box), scrolls = pane && $$(".note-view, .orig-view", pane).map((v) => [v, v.scrollTop]);  // the document beside it stays as it is
   rv.suspects ||= {}; rv.missedSuspects ||= [];  // checks saved before suspects existed
   rv.named ||= {}; rv.missedNamed ||= []; rv.leftOut ||= {}; rv.codes ||= {}; rv.missedCodes ||= [];  // and before named conditions could be checked
   const warns = [
@@ -4134,9 +4364,9 @@ function renderResult() {
     x.ocrCut ? `${x.ocrCut} page${x.ocrCut === 1 ? " was" : "s were"} cut short when the scan was read, so the text may be missing lines. Check against the original.` : "",
   ].filter(Boolean);
   let n = 0;
-  const filled = [], empty = [], left = leftOf(res), unread = unreadOf(res).filter((u) => !rv.missed.some((m) => m.where && m.where === u.quote && Object.values(m.v).some((v) => v && (u.what.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(u.what.toLowerCase())))));
+  const filled = [], empty = [], left = leftOf(res).filter((l) => inEnc(enc, l.visits)), unread = unreadOf(res).filter((u) => inEnc(enc, u.visits) && !rv.missed.some((m) => m.where && m.where === u.quote && Object.values(m.v).some((v) => v && (u.what.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(u.what.toLowerCase())))));
   for (const [g, title] of GROUPS) {
-    const items = list.filter((e) => e.g === g), missed = rv.missed.map((m, i) => [m, i]).filter(([m]) => m.g === g);
+    const items = list.filter((e) => e.g === g), missed = rv.missed.map((m, i) => [m, i]).filter(([m]) => m.g === g && inEnc(enc, visitIds(m)));
     const lost = left.filter((l) => l.g === g), seen = unread.filter((u) => u.g === g);
     if (!items.length && !missed.length && !lost.length && !seen.length) { empty.push([g, title]); continue; }
     filled.push(`<section class="grp" data-g="${g}">
@@ -4161,22 +4391,25 @@ function renderResult() {
       <div class="orig-view" id="orig-view" tabindex="0" aria-label="The original document" hidden></div>
     </aside>
     <div class="review-main">
+    ${encountersOf(res).length ? '<nav class="card enc" aria-label="Encounters"></nav>' : ""}
     <div class="card">
       <header class="doc-head">${summaryLine(res) || "<h2>What HIDE found</h2>"}
         <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go."
-          : "Mark each code, condition and detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p></header>
+          : "Mark each code, condition and detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p>
+        ${enc ? `<h2 class="enc-now">${enc.id === "none" ? "Not tied to an encounter" : esc(`${encDays(enc)}: ${enc.title}`)}</h2><p class="doc-state">${enc.id === "none" ? "What HIDE didn't place in one of the encounters." : "Only what stands in this encounter. Something that also stands in another one shows there too, and is checked once."}</p>` : ""}</header>
       ${left.length ? `<div class="warns"><div class="callout">HIDE left out ${left.length} detail${left.length === 1 ? "" : "s"}, because the words it gave for ${left.length === 1 ? "it aren't" : "them aren't"} in the document or don't say it. ${left.length === 1 ? "It's" : "They're"} in the sections below: please add or reject each one.
         <button class="btn sm" type="button" data-lo-next style="margin-left:8px">Show the next one</button></div></div>` : ""}
       ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="callout warn">${esc(w)}</div>`).join("")}</div>` : ""}
       ${list.length ? "" : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}<nav class="jump" aria-label="Jump to a kind of detail"></nav>
-      ${glanceSection(res)}
-      ${codeSection(x)}
-      ${suspectSection(x)}
-      ${wholeSection(res)}
+      ${enc ? "" : glanceSection(res)}
+      ${codeSection(x, enc)}
+      ${suspectSection(x, enc)}
+      ${enc ? "" : wholeSection(res)}
       ${filled.join("")}
       ${empty.length ? `<div class="none-row"><span class="sub">HIDE found nothing for these. If the document has one, add it:</span>
         ${empty.map(([g, title]) => `<button class="q-chip" type="button" data-add-missed="${g}">+ ${esc(title)}</button>`).join("")}
         ${empty.map(([g]) => `<div class="miss-form" data-miss-form="${g}" style="flex:1 1 100%" hidden></div>`).join("")}</div>` : ""}
+      ${enc && enc.id !== "none" && encountersOf(res).indexOf(enc) < encountersOf(res).length - 1 ? '<div class="row end" style="margin-top:22px"><button class="btn soft" type="button" data-enc-step="1">Go to the next encounter</button></div>' : ""}
       <label class="field" style="margin-top:22px">Any comment on this document? (optional)<input type="text" id="comment" aria-label="Comment on this document"></label>
       <details class="fold"><summary>Keyboard shortcuts</summary><p class="sub">1: right · 2: wrong · J and K: the next or previous detail · Enter: finish the document.</p></details>
       <details class="fold"><summary>Technical</summary><p class="sub">HIDE's full answer, for Triman.</p><pre class="json">${esc(JSON.stringify(res, null, 2))}</pre></details>
@@ -4184,9 +4417,10 @@ function renderResult() {
     </div></div>`;
   $$("[data-nv]", box).forEach((b) => (b.onclick = () => { nvWant = b.dataset.nv; noteView(nvWant); }));
   if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const big = $("#orig-view").classList.toggle("big"); e.currentTarget.setAttribute("aria-pressed", String(big)); if (evid?.id === x.id) markOriginal(evid.quote, evid.page); };
-  $("#note-view").innerHTML = noteHtml(x.text);
+  if (pane) { $(".note-pane", box).replaceWith(pane); scrolls.forEach(([v, y]) => { v.scrollTop = y; }); }
+  else $("#note-view").innerHTML = noteHtml(x.text);
   if ($("#np-pdf")) $("#np-pdf").onclick = () => viewPdf(x);
-  if (orig && nvWant === "orig") noteView("orig");  // the original first; a click on a detail marks its evidence there
+  if (!pane && orig && nvWant === "orig") noteView("orig");  // the original first; a click on a detail marks its evidence there
   setActive(Math.min(active, $$(".it", box).length - 1), false);
   wireCodes();
   if (Object.values(rv.codes).some((m) => m.with)) loadCodes().then(() => $$("#result .with-list li").forEach((li) => { $(".grow", li).textContent = CODES.map.get($("b", li).textContent)?.t || ""; })).catch(() => {});
@@ -4224,6 +4458,9 @@ $("#result").addEventListener("click", (e) => {
   if (!x) return;
   const q = e.target.closest("button.quote, button.quote-chip");
   if (q) { showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0); return; }
+  const er = e.target.closest("[data-enc]"), es = e.target.closest("[data-enc-step]");
+  if (er) { showEnc(x, er.dataset.enc); return; }
+  if (es) { const all = encountersOf(x.result), to = all[all.indexOf(encOf(x)) + +es.dataset.encStep]; if (to) { showEnc(x, to.id); $("#result .enc").scrollIntoView({ block: "start" }); } return; }
   if (codeClick(e, x)) return;
   const card0 = e.target.closest(".it");
   if (e.target.closest("[data-reread]")) { rereadCurrent(); return; }
@@ -4242,7 +4479,7 @@ $("#result").addEventListener("click", (e) => {
   if (e.target.closest("[data-nm-ok]")) {
     const condition = $('[data-nm-new="condition"]').value.trim(), where = $('[data-nm-new="where"]').value.trim();
     if (!condition) { toast("Fill in the condition first.", "err"); $('[data-nm-new="condition"]').focus(); return; }
-    x.review.missedNamed.push({ condition, where });
+    x.review.missedNamed.push({ condition, where, ...addedIn(x) });
     changed(); keepScroll(renderResult);
     toast("Added. Thank you: this is exactly what improves HIDE.");
     return;
@@ -4260,7 +4497,7 @@ $("#result").addEventListener("click", (e) => {
   if (e.target.closest("[data-sus-ok]")) {
     const condition = $('[data-sus-new="condition"]').value.trim(), why = $('[data-sus-new="why"]').value.trim();
     if (!condition) { toast("Fill in the condition first.", "err"); $('[data-sus-new="condition"]').focus(); return; }
-    x.review.missedSuspects.push({ condition, why });
+    x.review.missedSuspects.push({ condition, why, ...addedIn(x) });
     changed(); keepScroll(renderResult);
     toast("Added. Thank you: this is exactly what improves HIDE.");
     return;
@@ -4291,7 +4528,7 @@ $("#result").addEventListener("click", (e) => {
     form.innerHTML = missForm(l.g); form.hidden = false; form.dataset.left = i;
     $("b", form).textContent = "Check these values against the document, then add it";
     for (const [c, val] of Object.entries(l.v)) { const f = $(`[data-miss="${c}"]`, form); if (f) f.value = val; }
-    $("[data-miss-where]", form).value = l.why === "value_not_in_quote" ? l.quote : "";
+    $("[data-miss-where]", form).value = l.why && l.why !== "quote_not_in_document" ? l.quote : "";
     $("input[data-miss]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
@@ -4319,7 +4556,7 @@ function addMissed(form, g) {
   const main = NAMED[g] ? v.value : v[cols[0][0]] || v[cols[1][0]];
   if (!main) { toast(`Fill in the ${NAMED[g] ? cols[1][1].toLowerCase() : cols[0][1].toLowerCase()} first.`, "err"); $(NAMED[g] ? '[data-miss="value"]' : "input[data-miss]", form).focus(); return; }
   const left = form.dataset.left;  // one HIDE had left out: its row says so from now on
-  x.review.missed.push({ g, v, where: $("[data-miss-where]", form).value.trim(), ...(left != null ? { left: +left } : {}) });
+  x.review.missed.push({ g, v, where: $("[data-miss-where]", form).value.trim(), ...(left != null ? { left: +left } : {}), ...addedIn(x) });
   if (left != null) x.review.leftOut[left] = { verdict: "added" };
   changed(); keepScroll(renderResult);
   toast("Added. Thank you: this is exactly what improves HIDE.");
@@ -4395,8 +4632,9 @@ $("#mark-rest").onclick = () => {
   const x = cur();
   if (!x) return;
   let n = 0;
-  for (const e of entries(x.result)) if (!x.review.marks[e.key]) { x.review.marks[e.key] = { verdict: "correct" }; n++; }
-  for (const c of codesOf(x.result)) if (!x.review.codes[c.code]) { x.review.codes[c.code] = { verdict: "correct" }; n++; }
+  const enc = encOf(x);  // only what the reviewer has in front of them
+  for (const e of entries(x.result)) if (inEnc(enc, e.visits) && !x.review.marks[e.key]) { x.review.marks[e.key] = { verdict: "correct" }; n++; }
+  for (const c of codesOf(x.result)) if (inEnc(enc, visitIds(c)) && !x.review.codes[c.code]) { x.review.codes[c.code] = { verdict: "correct" }; n++; }
   if (!n) return;
   changed(); keepScroll(renderResult);
   toast(`${n} detail${n === 1 ? "" : "s"} and codes marked right. Press an answer again to undo it.`);
@@ -4421,14 +4659,18 @@ function tallyBar() {
     + (t.nm || t.nmMissed ? ` · <b>${t.nmChecked} of ${t.nm}</b> named condition${t.nm === 1 ? "" : "s"} checked${t.nmWrong ? ` · <span style="color:var(--critical)">${t.nmWrong} wrong</span>` : ""}${t.nmMissed ? ` · <span style="color:var(--warning)">${t.nmMissed} added</span>` : ""}` : "")
     + (t.sus || t.susMissed ? ` · <b>${t.susChecked} of ${t.sus}</b> suspect${t.sus === 1 ? "" : "s"} checked${t.susDisagree ? ` · <span style="color:var(--critical)">${t.susDisagree} not reasonable</span>` : ""}${t.susMissed ? ` · <span style="color:var(--warning)">${t.susMissed} added</span>` : ""}` : "");
   $("#finish").textContent = x.state === "done" ? "Close this document" : nextReady(x) ? "Finish and go to the next document" : "Finish this document";
-  $("#mark-rest").hidden = !left && t.kcChecked === t.kc;
+  const enc = encOf(x);
+  $("#mark-rest").textContent = enc ? (enc.id === "none" ? "Mark the rest of these right" : "Mark the rest of this encounter right") : "Mark the unchecked details and codes right";
+  $("#mark-rest").hidden = enc ? !entries(x.result).some((e) => inEnc(enc, e.visits) && !x.review.marks[e.key]) && !codesOf(x.result).some((c) => inEnc(enc, visitIds(c)) && !x.review.codes?.[c.code]) : !left && t.kcChecked === t.kc;
   $("#discard").hidden = !hasChecks(x);
+  $("#train").hidden = x.state !== "done";
   $("#actionbar").hidden = $("#tab-review").hidden;
   $("#review-fill").style.width = (t.items + t.sus + t.nm + t.kc ? Math.min(100, (t.checked + t.susChecked + t.nmChecked + t.kcChecked) / (t.items + t.sus + t.nm + t.kc) * 100) : 100) + "%";
   $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus + t.nm + t.kc > 0 && t.kcChecked === t.kc && !left && !susLeft && t.nmChecked === t.nm && t.loAdded + t.loRejected === t.lo);
   jumpBar();
   if ($("#hcc-box")) $("#hcc-box").innerHTML = hccBox(x);
 }
+$("#train").onclick = () => { const x = cur(); if (x) exportTraining(x); };
 $("#discard").onclick = async () => {
   const x = cur();
   if (!x) return;
@@ -4440,6 +4682,7 @@ $("#discard").onclick = async () => {
 $("#finish").onclick = () => {
   const x = cur();
   if (!x) return;
+  const whole = () => { if (encOf(x)) showEnc(x, "all", false); };  // what still needs an answer may be in an encounter that isn't shown
   const open = $$("#result .miss-form").find((f) => !f.hidden && $$("[data-miss], [data-miss-where]", f).some((i) => i.tagName === "INPUT" && i.value.trim()));
   if (open) { toast("You started adding a missed detail. Press its Add button, or Cancel, before finishing.", "err"); open.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
   $$("#result .fix-code").forEach((i) => { if (i.value.trim()) i.commitNow?.(); });
@@ -4447,7 +4690,7 @@ $("#finish").onclick = () => {
   for (const [code, m] of Object.entries(x.review.codes || {})) {
     const need = m.verdict === "correct" ? "" : m.verdict === "replace" && !m.with ? `Type the right code for ${code}, or choose "Wrong" instead.` : !(m.reason || "").trim() ? (m.verdict === "details" ? `Say what is wrong with the details shown for ${code}.` : `Add the reason for ${code}.`) : "";
     if (!need) continue;
-    toast(need, "err");
+    toast(need, "err"); whole();
     const card = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
     card?.scrollIntoView({ block: "center", behavior: "smooth" }); $(m.verdict === "replace" && !m.with ? ".fix-code" : ".fix-reason", card)?.focus({ preventScroll: true });
     return;
@@ -4457,7 +4700,7 @@ $("#finish").onclick = () => {
     if (m.verdict !== "wrong" || m.extra || Object.keys(m.fix || {}).length || (m.note || "").trim()) continue;
     const i = list.findIndex((e) => e.key === key);
     toast(`Detail ${i + 1} is marked wrong. Type the right value, tick "shouldn't be listed", or say what is wrong.`, "err");
-    setActive(i); $$("#result .it")[i]?.querySelector("[data-fix]")?.focus();
+    whole(); setActive(i); $$("#result .it")[i]?.querySelector("[data-fix]")?.focus();
     return;
   }
   if ($("#named-form") && !$("#named-form").hidden && $$("[data-nm-new]").some((i) => i.value.trim())) {
@@ -4466,6 +4709,7 @@ $("#finish").onclick = () => {
   for (const [i, m] of Object.entries(x.review.named || {})) {
     const need = m.verdict !== "wrong" ? "" : !m.why ? "Choose what is wrong with it." : m.why === "name" && !m.fix ? "Type the right condition." : m.why === "other" && !m.fix && !(m.note || "").trim() ? "Say what is wrong in the note." : "";
     if (!need) continue;
+    whole();
     const row = $(`#result .nmd[data-nmd="${i}"]`);
     toast(`“${cap(statedOf(x.result)[i]?.condition || "A condition")}” is marked wrong. ${need}`, "err");
     row?.scrollIntoView({ block: "center", behavior: "smooth" }); $(!m.why ? "[data-nc-why]" : m.why === "name" ? "[data-nc-fix]" : "[data-nc-note]", row)?.focus();
@@ -4477,6 +4721,7 @@ $("#finish").onclick = () => {
   for (const [i, m] of Object.entries(x.review.suspects || {})) {
     if (m.verdict !== "disagree" || m.stated || (m.note || "").trim()) continue;
     toast(`Suspect ${+i + 1} is marked not reasonable. Tick "already states this", or say why in a few words.`, "err");
+    whole();
     const card = $(`#result .sus[data-sus="${i}"]`);
     card?.scrollIntoView({ block: "center", behavior: "smooth" }); $(".sus-note", card)?.focus();
     return;
