@@ -1066,7 +1066,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "2498744b5784" };
+const APP = { version: "2.0.9", build: "3d9c55eda85c" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2622,7 +2622,7 @@ function entries(res) {
     if (!r || typeof r !== "object") return;
     const v = Object.fromEntries(cols.map(([c]) => [c, r[c] == null ? "" : String(r[c])]));
     if (g === "vitals") v.name = VITAL[v.name] || v.name;
-    out.push({ key: `${g}:${i}`, g, v, quote: r.quote || "", from: "" });
+    out.push({ key: `${g}:${i}`, g, v, quote: r.quote || "", from: "", page: +r.page || 0 });
   });
   entryCache.set(res, out);
   return out;
@@ -3325,6 +3325,21 @@ function sameInOriginal(text, f, original) {
   const words = A.slice(i0, i1 + 1).map((w) => w.w), r = n > 2 && longestRun(original, words);  // the PDF's own order can differ
   return r && (r.to - r.from) * 2 > n ? { start: r.start, end: r.end } : null;
 }
+/** Where page n stands in the document's text: [start, end], or null. */
+function pageSpan(text, n) {
+  const m = n > 0 && new RegExp(`^=== Page ${n} ===[ \\t]*$`, "m").exec(text);
+  if (!m) return null;
+  const from = m.index + m[0].length, next = text.indexOf("\n=== Page ", from);
+  return [from, next < 0 ? text.length : next];
+}
+/** The page a place in the document's text is on, or 0. */
+const pageAt = (text, at) => { const i = text.lastIndexOf("=== Page ", at); return i < 0 ? 0 : parseInt(text.slice(i + 9), 10) || 0; };
+/** A quote on the page its detail names ("Glucose 104" can stand on a hundred pages); without one, anywhere. */
+function findOn(text, quote, page) {
+  const at = pageSpan(text, page), r = at && findQuote(text.slice(...at), quote);
+  if (r?.found.length) return { ...r, found: r.found.map((f) => ({ start: f.start + at[0], end: f.end + at[0] })) };
+  return findQuote(text, quote);
+}
 /** The document's text as HTML: "=== Page N ===" as a page break, "## " lines as headings, the found words marked. */
 function noteHtml(text, found = []) {
   let html = "", at = 0;
@@ -3337,14 +3352,14 @@ function noteHtml(text, found = []) {
   }).join("\n").replace(/(<span class="pg-break">[^<]*<\/span>)\n/g, "$1").replace(/^<span class="pg-break">Page 1<\/span>/, "");
 }
 let nvWant = "orig";  // the side the reviewer chose last: the original (its evidence marked on the page) or its text
-let evid = null;      // the evidence shown now: { id, quote }, marked on both sides
+let evid = null;      // the evidence shown now: { id, quote, page }, marked on both sides
 function noteView(which) {
   const isOrig = which === "orig", box = $("#orig-view");
   $("#note-view").hidden = isOrig; box.hidden = !isOrig;
   $$(".np-view button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nv === which)));
   if ($("#np-zoom")) $("#np-zoom").hidden = !isOrig;
-  if (isOrig) showOriginal(curItem()).then((o) => { if (o && evid?.id === o.id && !box.hidden) markOriginal(evid.quote); });
-  else if (evid && evid.id === curItem()?.id) markText(evid.quote);
+  if (isOrig) showOriginal(curItem()).then((o) => { if (o && evid?.id === o.id && !box.hidden) markOriginal(evid.quote, evid.page); });
+  else if (evid && evid.id === curItem()?.id) markText(evid.quote, evid.page);
 }
 let orig = null;  // the original shown now: { id, box, src, pages: [{ el, drawn }], words }
 let origFor = null, origBox = null, origSeen = null, origJob = null;
@@ -3420,20 +3435,30 @@ function originalWords(o) {
 }
 let markNo = 0;
 /** Marks the evidence on the original's pages and goes to it. False when it can't be shown there. */
-async function markOriginal(quote) {
+async function markOriginal(quote, page = 0) {
   const o = orig, x = cur(), mine = ++markNo;
   if (!o || !x || o.id !== x.id) return false;
-  const { found } = findQuote(x.text, quote);
+  // a detail that names its page is never marked on another one: the same line can stand there with another date
+  const found = findOn(x.text, quote, page).found.filter((f) => !page || pageAt(x.text, f.start) === page);
   const clear = () => $$(".orig-hl, .orig-say", o.box).forEach((el) => el.remove());
-  if (!found.length) { clear(); return false; }
-  const O = await originalWords(o);
+  if (!found.length && !page) { clear(); return false; }
+  // only the page the words are on is read, so a file of thousands of pages answers at once; all of them when they aren't there
+  const near = await Promise.all(found.map(async (f) => {
+    const n = pageAt(x.text, f.start), at = pageSpan(x.text, n);
+    if (!at || f.end > at[1] || n > o.src.count || !o.src.text) return null;
+    const p = await ((o.near ||= new Map()).get(n) || o.near.set(n, o.src.text(n)).get(n));
+    const hit = p.text && sameInOriginal(x.text.slice(...at), { start: f.start - at[0], end: f.end - at[0] }, p.text);
+    return hit ? { at: hit, pages: [{ start: 0, end: p.text.length, boxes: p.boxes, n }] } : null;
+  }));
+  const O = page || near.every(Boolean) ? null : await originalWords(o);
   if (mine !== markNo || orig !== o) return true;  // another one was asked for meanwhile
   clear();
   let first = null;
-  for (const f of found) {
-    const at = O.text && sameInOriginal(x.text, f, O.text);
+  for (const [k, f] of found.entries()) {
+    const at = near[k]?.at || (O?.text && sameInOriginal(x.text, f, O.text));
     if (!at) continue;
-    O.pages.forEach((p, i) => {
+    (near[k]?.pages || O.pages).forEach((p, j) => {
+      const i = p.n ? p.n - 1 : j;
       if (p.end <= at.start || p.start >= at.end) return;
       for (const b of p.boxes(at.start - p.start, at.end - p.start)) {
         const el = document.createElement("span");
@@ -3445,10 +3470,10 @@ async function markOriginal(quote) {
     });
   }
   if (!first) {  // a scan has no words to mark on its picture: its page, when the text says which
-    const marks = [...x.text.slice(0, found[0].start + 1).matchAll(/^=== Page (\d+) ===/gm)], n = marks.length ? +marks.at(-1)[1] : o.src.count === 1 ? 1 : 0;
+    const n = page || pageAt(x.text, found[0].start) || (o.src.count === 1 ? 1 : 0);
     if (!n || n > o.pages.length) return false;
     const el = document.createElement("span");
-    el.className = "orig-say"; el.textContent = "On this page. It is a scan, so the words can't be marked on it: see Text.";
+    el.className = "orig-say"; el.textContent = page ? "On this page. The exact words couldn't be marked: see Text." : "On this page. It is a scan, so the words can't be marked on it: see Text.";
     o.pages[n - 1].el.append(el);
     first = { el, n };
   }
@@ -3459,26 +3484,31 @@ async function markOriginal(quote) {
   return true;
 }
 /** Marks the evidence in the document's text and goes to it. */
-function markText(quote) {
-  const view = $("#note-view"), text = cur().text, { found } = findQuote(text, quote);
+function markText(quote, page = 0) {
+  const view = $("#note-view"), text = cur().text;
+  if (view.hidden) return;  // marked when it is shown (noteView)
+  const { found } = findOn(text, quote, page);
   if (!found.length) return;
   view.innerHTML = noteHtml(text, found);
-  if (view.hidden) return;
   view.scrollTop += $("mark", view).getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
 }
 /** Shows a detail's evidence on the side that is open, the original or the text; it stands marked on the other one too. */
-async function showInNote(quote, quiet = false) {
+async function showInNote(quote, quiet = false, page = 0) {
   const x = cur();
   if (!x) return;
-  const { found, missing } = findQuote(x.text, quote);
-  if (!found.length) { if (quiet) return; toast("HIDE's words for this couldn't be found in the document's text. Please check it against the original with extra care.", "err"); return; }
+  const { found, missing } = findOn(x.text, quote, page);
+  if (!found.length) {  // the detail before it mustn't stay marked as if it were this one's evidence
+    evid = null; $$(".orig-hl, .orig-say", $("#orig-view")).forEach((el) => el.remove()); $$("mark", $("#note-view")).forEach((m) => m.replaceWith(...m.childNodes));
+    if (page && !$("#orig-view").hidden) { evid = { id: x.id, quote, page }; if (await showOriginal(x)) await markOriginal(quote, page); return; }
+    if (quiet) return; toast("HIDE's words for this couldn't be found in the document's text. Please check it against the original with extra care.", "err"); return;
+  }
   if (missing.length && !quiet) toast(`The closest words are marked, but ${missing.join(", ")} isn't there. Please check this against the original with extra care.`, "err");
-  evid = { id: x.id, quote };
-  markText(quote);
+  evid = { id: x.id, quote, page };
+  markText(quote, page);
   const box = $("#orig-view"), pane = () => (box.hidden ? $("#note-view") : box);
   if (!quiet && (pane().getBoundingClientRect().bottom < 0 || pane().getBoundingClientRect().top > innerHeight)) pane().scrollIntoView({ behavior: "smooth", block: "center" });
   if (box.hidden) return;
-  const o = await showOriginal(x), shown = o && await markOriginal(quote);
+  const o = await showOriginal(x), shown = o && await markOriginal(quote, page);
   if (!shown && !quiet && cur() === x && evid?.quote === quote && box.isConnected && !box.hidden) noteView("text");  // not on its pages: in the text, then
 }
 
@@ -3512,7 +3542,7 @@ function itemCard(e, i, m, cols) {
         <button type="button" data-v="correct" title="Right (key 1)" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
         <button type="button" data-v="wrong" title="Wrong (key 2)" aria-label="Wrong" aria-pressed="${v === "wrong"}">${ICON_WRONG}</button>
       </span></div>
-    <div class="more">${e.quote ? `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}">${esc(e.quote)}</button>` : ""}
+    <div class="more">${e.quote ? `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}"${e.page ? ` data-p="${e.page}"` : ""}>${esc(e.quote)}</button>` : ""}
     ${FROM_TEXT[e.from] || !e.quote ? `<span class="quote-hint sub">${FROM_TEXT[e.from] || "HIDE gave no words from the document for this one."}</span>` : ""}
     <div class="fix" ${v === "wrong" ? "" : "hidden"}>${v === "wrong" ? fixForm(e, m) : ""}</div></div>
   </article>`;
@@ -4153,7 +4183,7 @@ function renderResult() {
     </div>
     </div></div>`;
   $$("[data-nv]", box).forEach((b) => (b.onclick = () => { nvWant = b.dataset.nv; noteView(nvWant); }));
-  if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const big = $("#orig-view").classList.toggle("big"); e.currentTarget.setAttribute("aria-pressed", String(big)); if (evid?.id === x.id) markOriginal(evid.quote); };
+  if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const big = $("#orig-view").classList.toggle("big"); e.currentTarget.setAttribute("aria-pressed", String(big)); if (evid?.id === x.id) markOriginal(evid.quote, evid.page); };
   $("#note-view").innerHTML = noteHtml(x.text);
   if ($("#np-pdf")) $("#np-pdf").onclick = () => viewPdf(x);
   if (orig && nvWant === "orig") noteView("orig");  // the original first; a click on a detail marks its evidence there
@@ -4193,7 +4223,7 @@ $("#result").addEventListener("click", (e) => {
   const x = cur();
   if (!x) return;
   const q = e.target.closest("button.quote, button.quote-chip");
-  if (q) { showInNote(q.dataset.q || q.textContent); return; }
+  if (q) { showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0); return; }
   if (codeClick(e, x)) return;
   const card0 = e.target.closest(".it");
   if (e.target.closest("[data-reread]")) { rereadCurrent(); return; }
@@ -4347,7 +4377,7 @@ function setActive(i, scroll = true, show = scroll) {
   cards.forEach((c, k) => c.classList.toggle("active", k === active));
   if (scroll) cards[active].scrollIntoView({ block: "center", behavior: "smooth" });
   const q = show && $("button.quote", cards[active]);
-  if (q) showInNote(q.dataset.q, true);  // its words marked beside it
+  if (q) showInNote(q.dataset.q, true, +q.dataset.p || 0);  // its words marked beside it
 }
 document.addEventListener("keydown", (e) => {
   if ($("#tab-review").hidden || !cur() || e.ctrlKey || e.metaKey || e.altKey) return;
