@@ -529,7 +529,12 @@
   .np-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
   .np-view button { font-size: 13px; }
   .orig-view { max-height: calc(125vh - 300px); overflow: auto; }
-  .orig-view img { display: block; width: 100%; height: auto; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+  @media (min-width: 1200px) { .review:has(.orig-view:not([hidden])) { grid-template-columns: minmax(0, 520px) minmax(0, 1fr); } }
+  .orig-page { position: relative; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; overflow: hidden; }
+  .orig-view.big .orig-page { width: 200%; }
+  .orig-page img { display: block; width: 100%; height: auto; }
+  .orig-hl { position: absolute; background: #ffd400; mix-blend-mode: multiply; border-radius: 2px; box-shadow: 0 0 0 2px #ffd400; pointer-events: none; }
+  .orig-say { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); background: #ffe680; color: #1a1a1a; font-size: 13px; padding: 4px 8px; border-radius: 6px; }
   .pg-break { display: block; border-top: 1px dashed var(--border-strong); margin: 12px 0 4px; padding-top: 4px; font: 600 11px var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   .nv-h { font-weight: 700; }
 
@@ -1061,7 +1066,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "6d427f4596a0" };
+const APP = { version: "2.0.9", build: "dca96c353338" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -1478,7 +1483,8 @@ async function openPdf(file) {
 }
 
 // A page's text in the order the PDF stores it, which keeps columns apart; lines from the text's position.
-function pageText(items) {
+// With `spots`, says where each piece of the page went: { start, end, it }.
+function pageText(items, spots) {
   let out = "", lastY = null, lastEnd = null, lastH = 10;
   for (const it of items) {
     if (it.str === undefined) continue;
@@ -1487,10 +1493,13 @@ function pageText(items) {
       out = out.trimEnd() + (y > lastY || lastY - y > h * 2 ? "\n\n" : "\n");
       lastEnd = null;
     } else if (lastEnd !== null && x - lastEnd > h * .2 && it.str && !/\s$/.test(out)) out += " ";
+    if (spots && it.str.trim()) spots.push({ start: out.length, end: out.length + it.str.length, it });
     out += it.str;
     if (it.hasEOL) { out = out.trimEnd() + "\n"; lastEnd = null; } else lastEnd = x + (it.width || 0);
     lastY = y; lastH = h;
   }
+  const lead = out.length - out.trimStart().length;
+  if (spots && lead) for (const p of spots) { p.start -= lead; p.end -= lead; }
   return out.trim();
 }
 
@@ -1709,6 +1718,28 @@ function layoutText(html) {
   }).join("\n"));
 }
 
+let ruler = null;
+/** Where characters a to b of a page's text stand on it: [{ x, y, w, h }], each from 0 to 1. */
+function spotBoxes(spots, a, b, vp, styles) {
+  const out = [];
+  ruler ||= document.createElement("canvas").getContext("2d");
+  for (const { start, end, it } of spots) {
+    if (end <= a || start >= b) continue;
+    const st = styles[it.fontName] || {}, [ta, tb, tc, td, e, f] = it.transform, len = (x, y) => Math.hypot(x, y) || 1;
+    ruler.font = `20px ${st.fontFamily || "sans-serif"}`;
+    // a part of the piece: its letters' share of the piece's real width
+    const all = ruler.measureText(it.str).width || 1, share = (k) => ruler.measureText(it.str.slice(0, Math.max(0, Math.min(k, it.str.length)))).width / all;
+    const h = it.height || len(tc, td), up = Number.isFinite(st.ascent) && st.ascent ? st.ascent : .85, down = Number.isFinite(st.descent) && st.descent ? st.descent : -.2;
+    const ux = ta / len(ta, tb), uy = tb / len(ta, tb), vx = tc / len(tc, td), vy = td / len(tc, td), from = share(a - start) * it.width, to = share(b - start) * it.width;
+    const pts = [[from, down * h], [to, down * h], [from, up * h], [to, up * h]].map(([u, v]) => vp.convertToViewportPoint(e + ux * u + vx * v, f + uy * u + vy * v));
+    const xs = pts.map((p) => p[0] / vp.width), ys = pts.map((p) => p[1] / vp.height), x = Math.min(...xs), y = Math.min(...ys);
+    const box = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }, last = out.at(-1);
+    if (last && Math.abs(last.y - box.y) < box.h * .3 && box.x >= last.x && box.x - (last.x + last.w) < box.h) { last.w = Math.max(last.w, box.x + box.w - last.x); last.h = Math.max(last.h, box.h); }
+    else out.push(box);
+  }
+  return out;
+}
+
 /** A scan's pages, drawn one at a time: { count, draw(n) -> canvas, done() }. */
 async function pagesOf(item) {
   const file = await fileOf(item);
@@ -1718,6 +1749,12 @@ async function pagesOf(item) {
     try { doc = await task.promise; } catch (err) { await task.destroy(); throw err; }
     return {
       count: doc.numPages, done: () => task.destroy(),
+      async size(n) { const v = (await doc.getPage(n)).getViewport({ scale: 1 }); return [v.width, v.height]; },
+      /** A page's own text, and the boxes its characters from a to b stand in, in parts of the page's width and height. */
+      async text(n) {
+        const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), spots = [];
+        return { text: pageText(tc.items, spots), boxes: (a, b) => spotBoxes(spots, a, b, vp, tc.styles) };
+      },
       async draw(n) {
         const page = await doc.getPage(n), base = page.getViewport({ scale: 1 });
         const scale = Math.min(OCR_DPI / 72, Math.sqrt(OCR_MAX_PIXELS / (base.width * base.height)));
@@ -3032,7 +3069,7 @@ async function openReview(file, handle) {
     added++;
   }
   if (added) { qView = "all"; qShow = Q_PAGE; local.set("hb-qview", qView); }
-  origFor = null;
+  dropOriginal();
   renderDocs(); renderReviewEmpty();
   toast(added ? `${num(added)} document${added === 1 ? "" : "s"} added${man.from ? `, sent by ${man.from}` : ""}${known ? `. ${num(known)} you already had are kept as they were` : ""}.`
     : known ? `You already have all ${num(known)} documents of this file; your checks are kept.` : "This review file has no documents in it.", added || known ? "" : "err");
@@ -3190,18 +3227,18 @@ function closed(text, start, end) {
 }
 // words of a quote that say where it was read, not what it says ("... listed in problem list")
 const PLACE_WORDS = new Set("listed documented noted stated reported mentioned mention shown given in the a an of and or on under as from is was with to for by per has had have patient pt problem problems list history past medical pmh pmhx hx dx diagnosis diagnoses assessment plan section document note specified unspecified".split(" "));
-let wordsFor = null, wordsOf = [];
+const wordsKept = new Map();  // the last texts' words: the document's and its original's
 /** The text's words with their places. A PDF can hold "ti", "fi" or "ffi" as one odd letter ("Aor\u019fc"): such a word also
     fits the same word with one to three plain letters there. */
 function textWords(text) {
-  if (wordsFor === text) return wordsOf;
-  const kinds = new Map();
-  wordsOf = [...text.matchAll(/[\p{L}\p{N}\p{M}\p{Co}\uFFFD]+/gu)].map((m) => {
+  if (wordsKept.has(text)) return wordsKept.get(text);
+  const kinds = new Map(), wordsOf = [...text.matchAll(/[\p{L}\p{N}\p{M}\p{Co}\uFFFD]+/gu)].map((m) => {
     const w = m[0].toLowerCase();
     if (!kinds.has(w)) kinds.set(w, /[^a-z0-9]/.test(w) && w.replace(/[^a-z]/g, "").length >= 2 ? new RegExp("^" + w.replace(/[^a-z0-9]+/g, (x) => `(?:${reLit(x)}|[a-z]{1,${3 * x.length}})`) + "$", "u") : null);
     return { w, rx: kinds.get(w), start: m.index, end: m.index + m[0].length };
   });
-  wordsFor = text;
+  if (wordsKept.size > 3) wordsKept.delete(wordsKept.keys().next().value);
+  wordsKept.set(text, wordsOf);
   return wordsOf;
 }
 /** The longest run of the quote's words that stands in the text: {start, end, from, to (words of the quote)}. */
@@ -3249,6 +3286,31 @@ function findQuote(text, quote) {
   const near = new Set(found.flatMap((f) => numbersIn(text.slice(Math.max(0, text.lastIndexOf("\n", f.start)), (text.indexOf("\n", f.end) + 1 || text.length + 1) - 1))));
   return { found, close, missing: found.length ? [...new Set(left.filter((x) => !near.has(x)))] : [] };
 }
+/** The same place in the original's own text: of all the places the marked words stand at there, the one with the same
+    words around it ("no edema" on page 1, "2+ edema" on page 3). Null when they don't stand there. */
+function sameInOriginal(text, f, original) {
+  const A = textWords(text), B = textWords(original), fits = (a, b) => a.w === b.w || !!a.rx?.test(b.w) || !!b.rx?.test(a.w);
+  const i0 = A.findIndex((w) => w.end > f.start);
+  let i1 = i0;
+  while (i1 + 1 < A.length && A[i1 + 1].start < f.end) i1++;
+  if (i0 < 0 || A[i0].start >= f.end) return null;
+  const n = i1 - i0 + 1, before = A.slice(Math.max(0, i0 - 25), i0), after = A.slice(i1 + 1, i1 + 26);
+  let best = null;
+  for (let b = 0; b + n <= B.length; b++) {
+    let k = 0;
+    while (k < n && fits(A[i0 + k], B[b + k])) k++;
+    if (k < n) continue;
+    let score = 0;
+    for (let d = 1; d <= 6; d++) score += (i0 - d >= 0 && b - d >= 0 && fits(A[i0 - d], B[b - d]) ? 3 : 0) + (i1 + d < A.length && b + n - 1 + d < B.length && fits(A[i1 + d], B[b + n - 1 + d]) ? 3 : 0);
+    const near = new Set(B.slice(Math.max(0, b - 25), b).concat(B.slice(b + n, b + n + 25)).map((w) => w.w));
+    for (const w of before) score += near.has(w.w); for (const w of after) score += near.has(w.w);
+    const off = Math.abs(i0 / A.length - b / B.length);  // the same words around both: the one as far into the document
+    if (!best || score > best.score || score === best.score && off < best.off) best = { score, off, start: B[b].start, end: B[b + n - 1].end };
+  }
+  if (best) return { start: best.start, end: closed(original, best.start, best.end) };
+  const words = A.slice(i0, i1 + 1).map((w) => w.w), r = n > 2 && longestRun(original, words);  // the PDF's own order can differ
+  return r && (r.to - r.from) * 2 > n ? { start: r.start, end: r.end } : null;
+}
 /** The document's text as HTML: "=== Page N ===" as a page break, "## " lines as headings, the found words marked. */
 function noteHtml(text, found = []) {
   let html = "", at = 0;
@@ -3260,53 +3322,150 @@ function noteHtml(text, found = []) {
     return l.replace(/^((?:<mark>)?)##\s+(.*)$/, '$1<b class="nv-h">$2</b>').replace(/\*\*/g, "");
   }).join("\n").replace(/(<span class="pg-break">[^<]*<\/span>)\n/g, "$1").replace(/^<span class="pg-break">Page 1<\/span>/, "");
 }
+let nvWant = "orig";  // the side the reviewer chose last: the original (its evidence marked on the page) or its text
+let evid = null;      // the evidence shown now: { id, quote }, marked on both sides
 function noteView(which) {
-  const orig = which === "orig";
-  $("#note-view").hidden = orig; $("#orig-view").hidden = !orig;
+  const isOrig = which === "orig", box = $("#orig-view");
+  $("#note-view").hidden = isOrig; box.hidden = !isOrig;
   $$(".np-view button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nv === which)));
-  if (orig) showOriginal(curItem());
+  if ($("#np-zoom")) $("#np-zoom").hidden = !isOrig;
+  if (isOrig) showOriginal(curItem()).then((o) => { if (o && evid?.id === o.id && !box.hidden) markOriginal(evid.quote); });
+  else if (evid && evid.id === curItem()?.id) markText(evid.quote);
 }
-let origFor = null, origUrls = [];
-/** The original document's pages, drawn as pictures beside the details. */
-async function showOriginal(item) {
+let orig = null;  // the original shown now: { id, box, src, pages: [{ el, drawn }], words }
+let origFor = null, origBox = null, origSeen = null, origJob = null;
+function dropOriginal() {
+  origSeen?.disconnect(); origSeen = null;
+  orig?.pages.forEach((p) => p.url && URL.revokeObjectURL(p.url));
+  orig?.src.done(); orig = null; origFor = null; origJob = null;
+}
+/** The original document's pages, drawn as pictures beside the details, each when it comes into view. */
+function showOriginal(item) {
   const box = $("#orig-view");
-  if (!item || (origFor === item.id && box.childElementCount)) return;
-  origUrls.forEach((u) => URL.revokeObjectURL(u)); origUrls = []; origFor = item.id;
-  box.innerHTML = '<p class="sub">Loading the original…</p>';
-  try {
-    const src = await pagesOf(item), n = Math.min(src.count, 30);
-    if (origFor !== item.id) { await src.done(); return; }
-    box.innerHTML = "";
-    for (let i = 1; i <= n && origFor === item.id; i++) {
-      const c = await src.draw(i), url = URL.createObjectURL(await new Promise((ok) => c.toBlob(ok, "image/png")));
-      origUrls.push(url);
-      box.insertAdjacentHTML("beforeend", `<img src="${url}" alt="Page ${i} of the original">`);
+  if (!item) return Promise.resolve(null);
+  if (origJob && origFor === item.id && origBox === box) return origJob;
+  dropOriginal();
+  origFor = item.id; origBox = box;
+  return (origJob = (async () => {
+    box.innerHTML = '<p class="sub">Loading the original…</p>';
+    let src = null;
+    try {
+      src = await pagesOf(item);
+      const [w, h] = src.size ? await src.size(1) : [0, 0];
+      if (origFor !== item.id || !box.isConnected) { src.done(); return null; }
+      box.innerHTML = "";
+      const o = orig = { id: item.id, box, src, pages: [], line: Promise.resolve() };
+      for (let i = 1; i <= src.count; i++) {
+        const el = document.createElement("div");
+        el.className = "orig-page"; el.dataset.page = i;
+        if (w) el.style.aspectRatio = `${w} / ${h}`; else el.style.minHeight = "480px";
+        o.pages.push({ el, n: i }); box.append(el);
+      }
+      origSeen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && drawOriginal(o, +e.target.dataset.page).catch(() => {})), { root: box, rootMargin: "600px 0px" });
+      o.pages.forEach((p) => origSeen.observe(p.el));
+      await drawOriginal(o, 1);
+      return o;
+    } catch (err) {
+      if (src && orig?.src !== src) src.done();
+      if (origFor !== item.id || !box.isConnected) return null;
+      dropOriginal();  // asked for again once the bench can see the file
+      if (err?.access) { locked.add(err.access); renderDocs(); }
+      box.innerHTML = err?.access ? `<p class="sub">The bench needs to be let back into “${esc(err.access)}” to show the originals.</p><button class="btn sm primary" type="button" data-orig-access="${esc(err.access)}">Show the originals</button>`
+        : `<p class="sub">${esc(/review file/.test(err?.message || "") ? err.message : "The original couldn't be shown.")} The document's text is under Text.</p>`;
+      return null;
     }
-    if (src.count > n) box.insertAdjacentHTML("beforeend", `<p class="sub">Showing the first ${n} of ${src.count} pages: use Open in a new tab for the rest.</p>`);
-    await src.done();
-  } catch (err) {
-    if (err?.access) { locked.add(err.access); renderDocs(); }
-    origFor = null;  // asked for again once the bench can see the file
-    box.innerHTML = err?.access ? `<p class="sub">The bench needs to be let back into “${esc(err.access)}” to show the originals.</p><button class="btn sm primary" type="button" data-orig-access="${esc(err.access)}">Show the originals</button>`
-      : `<p class="sub">${esc(/review file/.test(err?.message || "") ? err.message : "The original couldn't be shown.")} The document's text is under Text.</p>`;
-    if (!$("#orig-view").hidden && origFor === item.id) {  // show the text meanwhile; the reason stays under Original
-      $("#note-view").hidden = false; $("#orig-view").hidden = true;
-      $$(".np-view button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nv === "text")));
-    }
-  }
+  })());
 }
-function showInNote(quote, quiet = false) {
+/** Draws one page, once; pages are drawn one after another. */
+function drawOriginal(o, n) {
+  const p = o.pages[n - 1];
+  return (p.drawn ||= (o.line = o.line.catch(() => {}).then(async () => {
+    if (orig !== o) return;
+    const c = await o.src.draw(n), blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+    if (orig !== o) return;
+    p.url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.alt = `Page ${n} of the original`; img.src = p.url;
+    p.el.style.aspectRatio = `${c.width} / ${c.height}`; p.el.style.minHeight = "";
+    p.el.prepend(img);
+  })));
+}
+/** The original's own text with the pages it comes from, read once: { text, pages: [{ start, boxes }] }. */
+function originalWords(o) {
+  return (o.words ||= (async () => {
+    let text = "";
+    const pages = [];
+    if (o.src.text) for (let n = 1; n <= o.src.count && orig === o; n++) {
+      const p = await o.src.text(n);
+      if (text) text += "\n\n";
+      pages.push({ start: text.length, end: text.length + p.text.length, boxes: p.boxes });
+      text += p.text;
+    }
+    return { text, pages };
+  })());
+}
+let markNo = 0;
+/** Marks the evidence on the original's pages and goes to it. False when it can't be shown there. */
+async function markOriginal(quote) {
+  const o = orig, x = cur(), mine = ++markNo;
+  if (!o || !x || o.id !== x.id) return false;
+  const { found } = findQuote(x.text, quote);
+  const clear = () => $$(".orig-hl, .orig-say", o.box).forEach((el) => el.remove());
+  if (!found.length) { clear(); return false; }
+  const O = await originalWords(o);
+  if (mine !== markNo || orig !== o) return true;  // another one was asked for meanwhile
+  clear();
+  let first = null;
+  for (const f of found) {
+    const at = O.text && sameInOriginal(x.text, f, O.text);
+    if (!at) continue;
+    O.pages.forEach((p, i) => {
+      if (p.end <= at.start || p.start >= at.end) return;
+      for (const b of p.boxes(at.start - p.start, at.end - p.start)) {
+        const el = document.createElement("span");
+        el.className = "orig-hl";
+        el.style.cssText = `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%`;
+        o.pages[i].el.append(el);
+        first ||= { el, n: i + 1 };
+      }
+    });
+  }
+  if (!first) {  // a scan has no words to mark on its picture: its page, when the text says which
+    const marks = [...x.text.slice(0, found[0].start + 1).matchAll(/^=== Page (\d+) ===/gm)], n = marks.length ? +marks.at(-1)[1] : o.src.count === 1 ? 1 : 0;
+    if (!n || n > o.pages.length) return false;
+    const el = document.createElement("span");
+    el.className = "orig-say"; el.textContent = "On this page. It is a scan, so the words can't be marked on it: see Text.";
+    o.pages[n - 1].el.append(el);
+    first = { el, n };
+  }
+  const go = () => { o.box.scrollTop += first.el.getBoundingClientRect().top - o.box.getBoundingClientRect().top - o.box.clientHeight / 3;
+    o.box.scrollLeft += first.el.getBoundingClientRect().left - o.box.getBoundingClientRect().left - 40; };
+  go();
+  drawOriginal(o, first.n).then(() => { if (mine === markNo && orig === o) go(); }).catch(() => {});
+  return true;
+}
+/** Marks the evidence in the document's text and goes to it. */
+function markText(quote) {
+  const view = $("#note-view"), text = cur().text, { found } = findQuote(text, quote);
+  if (!found.length) return;
+  view.innerHTML = noteHtml(text, found);
+  if (view.hidden) return;
+  view.scrollTop += $("mark", view).getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
+}
+/** Shows a detail's evidence on the side that is open, the original or the text; it stands marked on the other one too. */
+async function showInNote(quote, quiet = false) {
   const x = cur();
   if (!x) return;
-  if ($("#note-view").hidden) noteView("text");
-  const view = $("#note-view"), text = x.text;
-  const { found, missing } = findQuote(text, quote);
+  const { found, missing } = findQuote(x.text, quote);
   if (!found.length) { if (quiet) return; toast("HIDE's words for this couldn't be found in the document's text. Please check it against the original with extra care.", "err"); return; }
   if (missing.length && !quiet) toast(`The closest words are marked, but ${missing.join(", ")} isn't there. Please check this against the original with extra care.`, "err");
-  view.innerHTML = noteHtml(text, found);
-  const mark = $("mark", view);
-  view.scrollTop += mark.getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
-  if (!quiet && (view.getBoundingClientRect().bottom < 0 || view.getBoundingClientRect().top > innerHeight)) view.scrollIntoView({ behavior: "smooth", block: "center" });
+  evid = { id: x.id, quote };
+  markText(quote);
+  const box = $("#orig-view"), pane = () => (box.hidden ? $("#note-view") : box);
+  if (!quiet && (pane().getBoundingClientRect().bottom < 0 || pane().getBoundingClientRect().top > innerHeight)) pane().scrollIntoView({ behavior: "smooth", block: "center" });
+  if (box.hidden) return;
+  const o = await showOriginal(x), shown = o && await markOriginal(quote);
+  if (!shown && !quiet && cur() === x && evid?.quote === quote && box.isConnected && !box.hidden) noteView("text");  // not on its pages: in the text, then
 }
 
 // ---------------------------------------------------------------- one card per detail
@@ -3952,9 +4111,10 @@ function renderResult() {
   box.innerHTML = `<div class="review">
     <aside class="card note-pane">
       <div class="np-head">${orig ? `<span class="seg np-view" role="group" aria-label="Show"><button type="button" data-nv="orig" aria-pressed="false">Original</button><button type="button" data-nv="text" aria-pressed="true">Text</button></span>
-        <button class="btn sm" type="button" id="np-pdf">Open in a new tab</button>` : "<h2>The document</h2>"}</div>
+        <button class="btn sm" type="button" id="np-zoom" aria-pressed="false" hidden>Larger</button>
+        <button class="btn sm" type="button" id="np-pdf" title="Open the original in a new tab">New tab</button>` : "<h2>The document</h2>"}</div>
       <div class="note-view" id="note-view" tabindex="0" aria-label="The document's text"></div>
-      <div class="orig-view" id="orig-view" hidden></div>
+      <div class="orig-view" id="orig-view" tabindex="0" aria-label="The original document" hidden></div>
     </aside>
     <div class="review-main">
     <div class="card">
@@ -3978,10 +4138,11 @@ function renderResult() {
       <details class="fold"><summary>Technical</summary><p class="sub">HIDE's full answer, for Triman.</p><pre class="json">${esc(JSON.stringify(res, null, 2))}</pre></details>
     </div>
     </div></div>`;
-  $$("[data-nv]", box).forEach((b) => (b.onclick = () => noteView(b.dataset.nv)));
+  $$("[data-nv]", box).forEach((b) => (b.onclick = () => { nvWant = b.dataset.nv; noteView(nvWant); }));
+  if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const big = $("#orig-view").classList.toggle("big"); e.currentTarget.setAttribute("aria-pressed", String(big)); if (evid?.id === x.id) markOriginal(evid.quote); };
   $("#note-view").innerHTML = noteHtml(x.text);
   if ($("#np-pdf")) $("#np-pdf").onclick = () => viewPdf(x);
-  if (orig && x.via !== "pdf-text") noteView("orig");  // a scan: its picture first
+  if (orig && nvWant === "orig") noteView("orig");  // the original first; a click on a detail marks its evidence there
   setActive(Math.min(active, $$(".it", box).length - 1), false);
   wireCodes();
   if (Object.values(rv.codes).some((m) => m.with)) loadCodes().then(() => $$("#result .with-list li").forEach((li) => { $(".grow", li).textContent = CODES.map.get($("b", li).textContent)?.t || ""; })).catch(() => {});
@@ -4172,7 +4333,7 @@ function setActive(i, scroll = true, show = scroll) {
   cards.forEach((c, k) => c.classList.toggle("active", k === active));
   if (scroll) cards[active].scrollIntoView({ block: "center", behavior: "smooth" });
   const q = show && $("button.quote", cards[active]);
-  if (q && !$("#note-view").hidden) showInNote(q.dataset.q, true);  // beside the text: its words marked there (a scan's picture stays up)
+  if (q) showInNote(q.dataset.q, true);  // its words marked beside it
 }
 document.addEventListener("keydown", (e) => {
   if ($("#tab-review").hidden || !cur() || e.ctrlKey || e.metaKey || e.altKey) return;
