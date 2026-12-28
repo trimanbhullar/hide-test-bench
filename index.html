@@ -1061,7 +1061,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "ba2c11ac9a87" };
+const APP = { version: "2.0.9", build: "6d427f4596a0" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -3300,9 +3300,9 @@ function showInNote(quote, quiet = false) {
   if (!x) return;
   if ($("#note-view").hidden) noteView("text");
   const view = $("#note-view"), text = x.text;
-  const { found, close, missing } = findQuote(text, quote);
+  const { found, missing } = findQuote(text, quote);
   if (!found.length) { if (quiet) return; toast("HIDE's words for this couldn't be found in the document's text. Please check it against the original with extra care.", "err"); return; }
-  if (close && !quiet) toast(missing.length ? `The closest words are marked, but ${missing.join(", ")} isn't there. Please check this against the original with extra care.` : "HIDE's quote isn't word for word. The closest words in the document are marked.", missing.length ? "err" : "");
+  if (missing.length && !quiet) toast(`The closest words are marked, but ${missing.join(", ")} isn't there. Please check this against the original with extra care.`, "err");
   view.innerHTML = noteHtml(text, found);
   const mark = $("mark", view);
   view.scrollTop += mark.getBoundingClientRect().top - view.getBoundingClientRect().top - 80;
