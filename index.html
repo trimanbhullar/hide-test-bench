@@ -646,6 +646,7 @@
   #result .summary span { display: inline-block; margin-right: 18px; font-size: 14.5px; white-space: nowrap; }
   #result .doc-state { margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
   .enc { margin-bottom: 14px; }
+  .enc-one { margin-bottom: 14px; } .enc-one .enc-head { margin-bottom: 0; }
   .enc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
   .enc-head h3 { margin: 0; }
   .enc-head .spacer { flex: 1; }
@@ -1088,7 +1089,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "4aad6c83d28d" };
+const APP = { version: "2.0.9", build: "8662dd816717" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2775,6 +2776,12 @@ function encCounts(x) {
   suspectsOf(x.result).forEach((c, i) => { const m = rv.suspects?.[i]; add(c.visits, m, m?.verdict === "disagree"); });
   return out;
 }
+/** A document of one encounter: its date and kind on one line, as the list would say them. */
+function oneEncounter(res) {
+  const v = (Array.isArray(res?.visits) ? res.visits : []).filter((e) => e?.date);
+  if (v.length !== 1 || res.visits.length !== 1) return "";
+  return `<div class="card enc-one"><div class="enc-head"><h3>One encounter</h3><span><b>${esc(encDays({ date: v[0].date, to: v[0].to && v[0].to !== v[0].date ? v[0].to : "" }))}</b></span><span class="sub">${esc(v[0].title || "")}</span></div></div>`;
+}
 /** The list of encounters above the results; empty for a document that isn't divided. */
 function encBar() {
   const x = cur(), box = $("#result .enc");
@@ -3591,15 +3598,49 @@ function longestRun(text, words) {
   const start = best && T[best.i - best.n + 1].start;
   return best && { start, end: closed(text, start, T[best.i].end), from: best.j - best.n + 1, to: best.j + 1 };
 }
-/** Where a quote stands: {found: [{start, end}], close: not word for word, missing: its numbers that aren't there}. */
-function findQuote(text, quote) {
+/** The same word, also in another form: "fractured" and "fracture", "diabetic" and "diabetes". A number only as it is. */
+function alike(a, b) {
+  if (a === b) return true;
+  if (/\d/.test(a + b)) return false;
+  const n = Math.min(a.length, b.length);
+  let k = 0;
+  while (k < n && a[k] === b[k]) k++;
+  return k >= 5 && k * 10 >= Math.max(a.length, b.length) * 6;
+}
+/** The passage nearest to a reworded quote: the shortest place that holds most of what it says, its words in any order and
+    form, rarer words counting more. {start, end}, or null when no place says at least half of it. */
+function nearestTo(text, quote) {
+  const words = quote.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], some = words.filter((w) => !PLACE_WORDS.has(w) && (w.length > 1 || /\d/.test(w)));
+  const want = [...new Set(some.length ? some : words)].slice(0, 60);
+  if (!want.length || want.join("").length < 3) return null;
+  const T = textWords(text), known = new Map(), hits = [], times = want.map(() => 0);
+  T.forEach((t, i) => {
+    let js = known.get(t.w);
+    if (!js) known.set(t.w, js = want.flatMap((w, j) => (alike(t.w, w) || t.rx?.test(w) ? [j] : [])));
+    for (const j of js) { hits.push([i, j]); times[j]++; }
+  });
+  const rare = times.map((n) => (n ? 1 / (1 + Math.log2(n)) + 0.25 : 0.6)), all = rare.reduce((a, b) => a + b, 0), wide = Math.max(14, want.length * 3);
+  let best = null, from = 0, sum = 0;
+  const in_ = want.map(() => 0);
+  for (let h = 0; h < hits.length; h++) {
+    if (!in_[hits[h][1]]++) sum += rare[hits[h][1]];
+    while (hits[h][0] - hits[from][0] > wide || in_[hits[from][1]] > 1) { if (!--in_[hits[from][1]]) sum -= rare[hits[from][1]]; from++; }
+    const span = hits[h][0] - hits[from][0] + 1, score = sum / all - span / wide * 0.1;
+    if (!best || score > best.score + 1e-9) best = { score, said: sum / all, n: in_.filter(Boolean).length, a: hits[from][0], b: hits[h][0] };
+  }
+  if (!best || best.said < 0.5 || best.n < Math.min(2, want.length)) return null;
+  return { start: T[best.a].start, end: closed(text, T[best.a].start, T[best.b].end) };
+}
+/** Where a quote stands: {found: [{start, end}], close: not word for word, missing: its numbers that aren't there}.
+    `loose`: a reworded quote is given the passage nearest to it. For showing only: a correction or an export never uses it. */
+function findQuote(text, quote, loose = false) {
   const wordsIn = (s) => s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   const numbersIn = (s) => s.match(/\d+(?:[.,\/]\d+)*/g) || [];  // "9.4" and "120/80" whole
   const found = [], add = (m) => { if (!found.some((f) => m.start < f.end && f.start < m.end)) found.push({ start: m.start, end: m.end }); };
   const exact = (piece) => { const m = findPiece(text, piece); if (m) return m; const w = wordsIn(piece), r = w.length && longestRun(text, w); return r && r.from === 0 && r.to === w.length ? r : null; };
   const whole = exact(quote);  // the quote as one run of words first; only then piece by piece
   if (whole) return { found: [whole], close: false, missing: [] };
-  let close = false;
+  let close = false, nearest = false;
   const left = [];
   for (const part of quote.split(QUOTE_SPLIT).map((p) => p.trim()).filter((p) => wordsIn(p).length)) {
     const m = exact(part);
@@ -3616,9 +3657,14 @@ function findQuote(text, quote) {
     if (run.length && run.join("").length >= 4 && run.length * 2 >= says(w).length) add(r);
     left.push(...numbersIn(part));
   }
+  if (!found.length && loose) {  // reworded: the passage that says most of it
+    const n = nearestTo(text, quote);
+    if (n) { found.push(n); nearest = true; }
+    if (n) left.push(...numbersIn(quote));
+  }
   found.sort((a, b) => a.start - b.start);
   const near = new Set(found.flatMap((f) => numbersIn(text.slice(Math.max(0, text.lastIndexOf("\n", f.start)), (text.indexOf("\n", f.end) + 1 || text.length + 1) - 1))));
-  return { found, close, missing: found.length ? [...new Set(left.filter((x) => !near.has(x)))] : [] };
+  return { found, close, nearest, missing: found.length ? [...new Set(left.filter((x) => !near.has(x)))] : [] };
 }
 /** The same place in the original's own text: of all the places the marked words stand at there, the one with the same
     words around it ("no edema" on page 1, "2+ edema" on page 3). Null when they don't stand there. */
@@ -3643,7 +3689,7 @@ function sameInOriginal(text, f, original) {
   }
   if (best) return { start: best.start, end: closed(original, best.start, best.end) };
   const words = A.slice(i0, i1 + 1).map((w) => w.w), r = n > 2 && longestRun(original, words);  // the PDF's own order can differ
-  return r && (r.to - r.from) * 2 > n ? { start: r.start, end: r.end } : null;
+  return r && (r.to - r.from) * 2 > n ? { start: r.start, end: r.end } : nearestTo(original, text.slice(f.start, f.end));
 }
 /** Where page n stands in the document's text: [start, end], or null. */
 function pageSpan(text, n) {
@@ -3655,10 +3701,10 @@ function pageSpan(text, n) {
 /** The page a place in the document's text is on, or 0. */
 const pageAt = (text, at) => { const i = text.lastIndexOf("=== Page ", at); return i < 0 ? 0 : parseInt(text.slice(i + 9), 10) || 0; };
 /** A quote on the page its detail names ("Glucose 104" can stand on a hundred pages); without one, anywhere. */
-function findOn(text, quote, page) {
+function findOn(text, quote, page, loose = false) {
   const at = pageSpan(text, page), r = at && findQuote(text.slice(...at), quote);
   if (r?.found.length) return { ...r, found: r.found.map((f) => ({ start: f.start + at[0], end: f.end + at[0] })) };
-  return findQuote(text, quote);
+  return findQuote(text, quote, loose);
 }
 /** The document's text as HTML: "=== Page N ===" as a page break, "## " lines as headings, the found words marked. */
 function noteHtml(text, found = []) {
@@ -3786,7 +3832,7 @@ async function markOriginal(quote, page = 0) {
   const o = orig, x = cur(), mine = ++markNo;
   if (!o || !x || o.id !== x.id) return false;
   // a detail that names its page is never marked on another one: the same line can stand there with another date
-  const found = findOn(x.text, quote, page).found.filter((f) => !page || pageAt(x.text, f.start) === page);
+  const found = findOn(x.text, quote, page, true).found.filter((f) => !page || pageAt(x.text, f.start) === page);
   const clear = () => $$(".orig-hl, .orig-say", o.box).forEach((el) => el.remove());
   if (!found.length && !page) { clear(); return false; }
   // only the page the words are on is read, so a file of thousands of pages answers at once; all of them when they aren't there
@@ -3846,21 +3892,26 @@ async function markOriginal(quote, page = 0) {
 function markText(quote, page = 0) {
   const view = $("#note-view"), text = cur().text;
   if (view.hidden) return;  // marked when it is shown (noteView)
-  const { found } = findOn(text, quote, page);
+  const { found } = findOn(text, quote, page, true);
   if (!found.length) return;
   view.innerHTML = noteHtml(text, found);
   bringInto(view, $("mark", view), 0.2);
 }
 /** Shows a detail's evidence on the side that is open, the original or the text; it stands marked on the other one too. */
-async function showInNote(quote, quiet = false, page = 0) {
+async function showInNote(quote, quiet = false, page = 0, name = "") {
   const x = cur();
   if (!x) return;
-  const { found, missing } = findOn(x.text, quote, page);
+  let { found, missing, nearest } = findOn(x.text, quote, page, true);
+  if (!found.length && name && !page) {  // none of the quote's passage is there: where the document names the condition itself
+    ({ found, missing, nearest } = findOn(x.text, name, 0, true));
+    if (found.length) quote = name;
+  }
   if (!found.length) {  // the detail before it mustn't stay marked as if it were this one's evidence
     evid = null; $$(".orig-hl, .orig-say", $("#orig-view")).forEach((el) => el.remove()); $$("mark", $("#note-view")).forEach((m) => m.replaceWith(...m.childNodes));
     if (page && !$("#orig-view").hidden) { evid = { id: x.id, quote, page }; if (await showOriginal(x)) await markOriginal(quote, page); return; }
     if (quiet) return; toast("HIDE's words for this couldn't be found in the document's text. Please check it against the original with extra care.", "err"); return;
   }
+  if (nearest && !missing.length && !quiet) toast("These aren't the document's exact words: the closest passage is marked.");
   if (missing.length && !quiet) toast(`The closest words are marked, but ${missing.join(", ")} isn't there. Please check this against the original with extra care.`, "err");
   evid = { id: x.id, quote, page };
   markText(quote, page);
@@ -4203,7 +4254,7 @@ function codeCard(x, c, i) {
     (c.written || []).length ? `<span class="pill">Doctor wrote: ${esc([...new Set(c.written)].join(", "))}</span>` : ""].join("");
   const rows = [c.condition ? `<dt>Condition</dt><dd>${esc(c.condition)}</dd>` : "", c.reason ? `<dt>Why this code</dt><dd>${esc(c.reason)}</dd>` : "",
     (c.review_reasons || []).length ? `<dt>Please check</dt><dd>${c.review_reasons.map(esc).join("<br>")}</dd>` : "",
-    quotes.length ? `<dt><button type="button" class="quote-chip" data-q="${esc(quotes[0])}" title="Show this in the document">In the document</button></dt><dd>${quotes.map((q) => `<button type="button" class="quote-chip" data-q="${esc(q)}" title="Show this in the document">“${esc(q)}”</button>`).join("<br>")}</dd>` : ""].join("");
+    quotes.length ? `<dt><button type="button" class="quote-chip" data-q="${esc(quotes[0])}" data-n="${esc(c.condition || "")}" title="Show this in the document">In the document</button></dt><dd>${quotes.map((q) => `<button type="button" class="quote-chip" data-q="${esc(q)}" data-n="${esc(c.condition || "")}" title="Show this in the document">“${esc(q)}”</button>`).join("<br>")}</dd>` : ""].join("");
   const b = (k, text) => `<button type="button" data-kv="${k}" data-v="${k}" aria-pressed="${v === k}">${text}</button>`;
   return `<article class="cc ${v ? "v-" + v : ""}" data-code="${esc(c.code)}">
     <div class="cc-head"><span class="seq">${i + 1}</span><div class="cc-title"><div class="cc-code">${esc(c.code)}</div><div class="cc-desc">${esc(c.description)}</div>${hccTagsOf(x, c.code)}<div class="cc-pills">${pills}</div></div></div>
@@ -4229,7 +4280,7 @@ function codeSection(x, enc = null) {
   if (!("coding" in res)) return "";  // read by the details-only model
   const list = codesOf(res).filter((c) => inEnc(enc, visitIds(c))), edges = (res.coding?.edge_cases || []).filter((e) => inEnc(enc, visitIds(e)));
   const rest = (res.conditions || []).filter((c) => !c.code).map((c, i) => [c, i]).filter(([c]) => inEnc(enc, visitIds(c))), added = rv.missedCodes.map((m, i) => [m, i]).filter(([m]) => inEnc(enc, visitIds(m)));
-  const quote = (q) => (q ? `<br><button type="button" class="quote-chip" data-q="${esc(q)}" title="Show this in the document">“${esc(q)}”</button>` : "");
+  const quote = (q, name = "") => (q ? `<br><button type="button" class="quote-chip" data-q="${esc(q)}" data-n="${esc(name)}" title="Show this in the document">“${esc(q)}”</button>` : "");
   return `<section class="grp" data-g="codes"><div class="grp-head"><h3>Recommended ICD-10 codes <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-kc-add>+ Add a code HIDE missed</button></div>
     ${res.coding ? "" : '<div class="callout warn" style="margin-bottom:10px">The coding step did not finish for this document, so it has no codes. Read it again to try once more.</div>'}
     ${list.some((c) => c.severity) ? '<p class="sub">Most serious condition first. How serious is the AI\'s reading, only to put the list in order: it never changes a code. "Background" is a past condition, a status, a long-term medicine or family history.</p>' : ""}
@@ -4237,7 +4288,7 @@ function codeSection(x, enc = null) {
     <div class="code-form" id="code-form" hidden><div class="codebox"><input type="text" id="kc-code" placeholder="Type the code, or words to search for it" aria-label="The missing code"><div class="code-check" id="kc-check"></div></div>
       <input type="text" id="kc-reason" placeholder="What in the document shows this code is needed?" aria-label="Reason"><button class="btn primary" type="button" data-kc-ok>Add this code</button></div>
     ${added.length ? `<ul class="item-list missed-list">${added.map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b class="mono">${esc(m.code)}</b> ${esc(m.title)}<br><span class="sub">${esc(m.reason)}</span></span><button class="btn sm" type="button" data-unkc="${i}">Remove</button></li>`).join("")}</ul>` : ""}
-    ${rest.length ? `<details class="fold" id="not-coded"><summary>Not coded (${rest.length})</summary><p class="sub">Conditions HIDE read but gives no code, and why. If one should be coded, add it to the list.</p><ul class="item-list one-list">${rest.map(([c, i]) => `<li class="one-row"><span class="grow"><b>${esc(cap(String(c.condition || "")))}</b>${c.needs_review ? ' <span class="pill warn">Please check</span>' : ""}<br><span class="sub">${esc(c.why_not_coded || "")}</span>${quote(c.quotes?.[0])}</span><button class="btn sm" type="button" data-kc-from="${i}">Add to codes</button></li>`).join("")}</ul></details>` : ""}
+    ${rest.length ? `<details class="fold" id="not-coded"><summary>Not coded (${rest.length})</summary><p class="sub">Conditions HIDE read but gives no code, and why. If one should be coded, add it to the list.</p><ul class="item-list one-list">${rest.map(([c, i]) => `<li class="one-row"><span class="grow"><b>${esc(cap(String(c.condition || "")))}</b>${c.needs_review ? ' <span class="pill warn">Please check</span>' : ""}<br><span class="sub">${esc(c.why_not_coded || "")}</span>${quote(c.quotes?.[0], c.condition)}</span><button class="btn sm" type="button" data-kc-from="${i}">Add to codes</button></li>`).join("")}</ul></details>` : ""}
     ${edges.length ? `<details class="fold"><summary>Points to check about the codes (${edges.length})</summary><ul class="item-list">${edges.map((e) => `<li><span class="pill ${e.severity === "error" ? "bad" : e.severity === "warning" ? "warn" : ""}">${esc(cap(e.severity || "note"))}</span><span class="grow">${esc(e.message)}</span></li>`).join("")}</ul></details>` : ""}
   </section>
   ${enc ? "" : `<section class="grp" data-g="hcc"><div class="grp-head"><h3>HCC codes, both versions</h3></div>
@@ -4462,7 +4513,7 @@ function leftOf(res) {
   }).filter(Boolean);
 }
 const LEFT_WHY = { invented: "The document doesn't say it", listed: "It's already listed above", other: "Not the patient's, or not relevant" };
-const LEFT_SAID = { value_not_in_quote: "Left out: these words don't say it", not_this_kind: "Left out: it isn't this kind of detail", general_text: "Left out: general advice, not about this patient",
+const LEFT_SAID = { value_not_in_quote: "Left out: these words don't say it", not_labelled: "Left out: the document doesn't call it that", not_this_kind: "Left out: it isn't this kind of detail", general_text: "Left out: general advice, not about this patient",
   conflicts: "Left out: the document also names an allergy", repeated: "Left out: listed already, with its date" };
 const LEFT_CHECK = (m) => (!m ? "Not decided" : m.verdict === "added" ? "Added by the reviewer" : "Rejected");
 const notFoundRow = (l, m) => `<div class="nf lo ${m ? "v-" + m.verdict : ""}" data-lo="${l.i}">
@@ -4525,7 +4576,7 @@ function renderResult(samePane = false) {
       <div class="orig-view" id="orig-view" tabindex="0" aria-label="The original document" hidden></div>
     </aside>
     <div class="review-main">
-    ${encountersOf(res).length ? '<nav class="card enc" aria-label="Encounters"></nav>' : ""}
+    ${encountersOf(res).length ? '<nav class="card enc" aria-label="Encounters"></nav>' : oneEncounter(res)}
     <div class="card">
       <header class="doc-head">${summaryLine(res) || "<h2>What HIDE found</h2>"}
         <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go."
@@ -4592,7 +4643,7 @@ $("#result").addEventListener("click", (e) => {
   const x = cur();
   if (!x) return;
   const q = e.target.closest("button.quote, button.quote-chip");
-  if (q) { showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0); return; }
+  if (q) { showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0, q.dataset.n); return; }
   const er = e.target.closest("[data-enc]"), es = e.target.closest("[data-enc-step]");
   if (er) { showEnc(x, er.dataset.enc); return; }
   if (es) { const all = encountersOf(x.result), to = all[all.indexOf(encOf(x)) + +es.dataset.encStep]; if (to) { showEnc(x, to.id); $("#result .enc").scrollIntoView({ block: "start" }); } return; }
