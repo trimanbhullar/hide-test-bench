@@ -1160,7 +1160,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "5df71df04712" };
+const APP = { version: "2.0.9", build: "4a008e6f77c8" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -3442,7 +3442,7 @@ async function saveReview() {
   for (const x of items) {
     const name = docName(x);
     const d = { key: (x.key || `${x.via || "doc"}:${x.id}:${name}`).replace(/^review:/, ""), name, kind: x.kind || "text", pages: x.pages || 0, via: x.via || "", ocrModel: x.ocrModel || "", ocrCut: x.ocrCut || 0, ...(x.spots ? { spots: x.spots } : {}),
-      text: x.text, result: x.result, ms: x.ms || 0, model: x.model || "", server: x.server || "", state: x.state === "done" ? "done" : "found", review: x.review || null };
+      text: x.text, result: x.result, ms: x.ms || 0, model: x.model || "", server: x.server || "", ...(x.made ? { made: x.made } : {}), state: x.state === "done" ? "done" : "found", review: x.review || null };
     if (hasOriginal(x)) {
       try {
         const f = await fileOf(x);
@@ -3460,6 +3460,40 @@ async function saveReview() {
   renderDocs();
   toast(`Review file saved: ${num(items.length)} document${items.length === 1 ? "" : "s"}, ${(blob.size / 1048576).toFixed(blob.size < 10485760 ? 1 : 0)} MB${missing ? `. ${num(missing)} original${missing === 1 ? "" : "s"} couldn't be included: let the bench see the folder again, then save once more` : ""}. It holds patients' documents, so send it only by a safe route.`, missing ? "err" : "");
 }
+// ---- a newer version of a document that is here already
+/** A document's answer once a newer review file has it too: the newer one, with every detail, condition, code and suspect
+    the reviewer has checked left just as they saw it. Checks go by a detail's place in its list, so the lists must line up
+    wherever one is checked. null: it stays as it is (finished, or the two don't line up). */
+function renewed(old, text, now) {
+  const was = old.result, rv = old.review || {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (old.state !== "found" || old.text !== text || !was) return null;
+  const out = { ...now }, says = (x) => [x?.quote ?? "", x?.condition ?? "", x?.name ?? ""];
+  /** Puts the checked items of one list back; false when the lists differ in more than their labels. */
+  const keep = (list, places) => {
+    if (!places.length) return true;
+    const a = was[list], b = out[list];
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.every((x, i) => same(says(x), says(b[i])))) return false;
+    out[list] = b.map((x, i) => (places.includes(i) ? a[i] : x));
+    return true;
+  };
+  const lists = {};
+  for (const key of Object.keys(rv.marks || {})) {
+    const [g, k] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+    if (/^\d+$/.test(k)) (lists[g] ||= []).push(+k);
+    else out[g] = { ...out[g], [k]: was[g]?.[k] };
+  }
+  const at = (marks) => Object.keys(marks || {}).map(Number);
+  if (!Object.entries(lists).every(([g, places]) => keep(g, places)) || !keep("suspects", at(rv.suspects)) || !keep("stated_conditions", at(rv.named)) || !keep("left_out_details", at(rv.leftOut))) return null;
+  const checked = Object.keys(rv.codes || {});
+  if (checked.length) {
+    const of = (res, c) => (res.coding?.codes || []).find((x) => x.code === c);
+    if (!checked.every((c) => !of(was, c) === !of(out, c))) return null;
+    out.coding = { ...out.coding, codes: (out.coding?.codes || []).map((x) => (checked.includes(x.code) ? of(was, x.code) : x)) };
+  }
+  return out;
+}
+// ---- (tests/renewed.js reads up to here)
+
 async function openReview(file, handle) {
   let files, man;
   try {
@@ -3473,20 +3507,31 @@ async function openReview(file, handle) {
   if (handle) { roots[root] = handle; queueStore.set("roots", roots).catch(() => {}); }
   locked.delete(root);
   const have = new Map(docs.filter((x) => x.src === "review").map((x) => [x.key, x]));
-  let added = 0, known = 0;
+  let reopened = false;
+  let added = 0, known = 0, newer = 0, left = 0;
   for (const d of man.docs) {
     if (!d?.text || !soundResult(d.result) || !d.key) continue;
     const key = "review:" + d.key, zip = (d.file && files.get(d.file)) || null, old = have.get(key);
-    if (old) { known++; old.root = root; old.zip = zip; savedSig.delete(old.id); continue; }  // its checks are kept; its original is in this file now
+    if (old) {  // its checks are kept; its original is in this file now
+      known++; old.root = root; old.zip = zip; savedSig.delete(old.id);
+      if (typeof d.made === "string" && d.made > (old.made || "")) {  // made: when this version was built; a file saved by a colleague's older bench has none
+        const next = unjoinDoc({ text: d.text, result: d.result }), result = renewed(old, next.text, next.result);
+        if (result) { old.result = result; old.made = d.made; newer++; if (old.id === curId) reopened = true; } else left++;
+      }
+      continue;
+    }
     const rv = d.review && typeof d.review === "object" && d.review.marks && Array.isArray(d.review.missed) ? d.review : null;
     docs.push(unjoinDoc({ id: docNext++, src: "review", root, key, name: String(d.name || "Document"), kind: d.kind || "text", pages: d.pages || 0, via: d.via || "", ocrModel: d.ocrModel || "", ocrCut: d.ocrCut || 0, spots: Array.isArray(d.spots) ? d.spots : null,
-      text: d.text, result: d.result, ms: d.ms || 0, model: d.model || MODEL, server: d.server || "", zip, review: rv, state: rv && d.state === "done" ? "done" : "found", msg: "" }));
+      text: d.text, result: d.result, ms: d.ms || 0, model: d.model || MODEL, server: d.server || "", made: typeof d.made === "string" ? d.made : "", zip, review: rv, state: rv && d.state === "done" ? "done" : "found", msg: "" }));
     added++;
   }
   if (added) { qView = "all"; qShow = Q_PAGE; local.set("hb-qview", qView); }
   dropOriginal();
   renderDocs(); renderReviewEmpty();
-  toast(added ? `${num(added)} document${added === 1 ? "" : "s"} added${man.from ? `, sent by ${man.from}` : ""}${known ? `. ${num(known)} you already had are kept as they were` : ""}.`
+  if (reopened) renderResult();
+  if (newer || left) saveQueue();
+  if (newer || left) toast(`${newer ? `${num(newer)} document${newer === 1 ? "" : "s"} updated to this file's version; your checks are kept` : "Nothing updated"}.${left ? ` ${num(left)} stayed as ${left === 1 ? "it was" : "they were"}: finished, or changed too much to keep your checks.` : ""}${added ? ` ${num(added)} added.` : ""}`);
+  else toast(added ? `${num(added)} document${added === 1 ? "" : "s"} added${man.from ? `, sent by ${man.from}` : ""}${known ? `. ${num(known)} you already had are kept as they were` : ""}.`
     : known ? `You already have all ${num(known)} documents of this file; your checks are kept.` : "This review file has no documents in it.", added || known ? "" : "err");
 }
 async function pickReview() {
@@ -4801,7 +4846,7 @@ async function rereadCurrent() {
   const x = cur();
   if (!x) return;
   if (hasChecks(x) && !(await confirmBox("Read this document again?", "HIDE reads it afresh, with suspected conditions. Your checks on this document are removed, because the new answer may differ. You can't undo this.", "Read it again", true))) return;
-  x.result = null; x.review = null; x.state = "ready"; x.msg = "";
+  x.result = null; x.review = null; x.state = "ready"; x.msg = ""; x.made = new Date().toISOString();  // newer than any file from before
   curId = null; local.del("hb-open");
   changed0(x); renderResult(); renderDocs(); showTab("docs"); pump();
   toast(paused ? "This document will be read when you press Resume." : "Reading it again. It comes back under Ready to check.");
