@@ -1151,7 +1151,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "3714157bdb93" };
+const APP = { version: "2.0.9", build: "e7a2488a777d" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2778,7 +2778,7 @@ const GROUPS = [
   ["social_history", "Social history", "social history item", [["item", "What"], ["detail", "Detail"]]],
   ["family_history", "Family history", "family history item", [["relative", "Relative"], ["condition", "Condition"]]],
   ["devices", "Devices and implants", "device", [["device", "Device"], ["detail", "Detail"]]],
-  ["care_plan", "Plan, follow-up and code status", "plan item", [["kind", "What"], ["detail", "Detail"], ["date", "Date"]]],
+  ["care_plan", "Plan, follow-up and code status", "plan item", [["kind", "What"], ["detail", "Detail"], ["for", "For"], ["date", "Date"]]],
 ];
 const GROUP = Object.fromEntries(GROUPS.map((g) => [g[0], g]));
 const NAMED = { patient: PT_FIELD, encounter: DATE_FIELD };  // groups whose "What" is one of a fixed few
