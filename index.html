@@ -886,6 +886,68 @@
 .one-cat h4 { margin: 12px 0 4px; font-size: 13px; }
 .one-items { margin: 0 0 6px 18px; padding: 0; }
 .one-text { white-space: pre-wrap; font: inherit; opacity: .8; margin: 0 0 8px; }
+/* ---- the check in steps, and one row per condition */
+#result .rv-steps { position: sticky; top: var(--bar, 102px); z-index: 4; display: flex; gap: 4px; margin: 18px -28px 0; width: calc(100% + 56px); box-sizing: border-box; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
+#result .rv-steps button { flex: none; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text-2); font: 600 16.5px var(--body); padding: 13px 12px 11px; cursor: pointer; display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+#result .rv-steps button:hover { color: var(--text); }
+#result .rv-steps button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+#result .rv-steps .count { background: none; padding: 0; font-size: 14px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+#result .rv-steps .all-done { color: var(--good); } #result .rv-steps .count.bad { color: var(--critical); }
+#result .pane[hidden] { display: none; }
+#result .pane > .grp:first-child, #result .pane > section.grp:first-of-type { margin-top: 24px; }
+#result .pane .jump { margin-top: 18px; }
+#result .sec-ask { margin: 0 0 14px; font-size: 15px; color: var(--text-2); }
+#result .pane > .sec-ask:first-child { margin-top: 20px; }
+#result .lo-line { margin: 18px 0 0; font-size: 15px; } #result .lo-line .btn { margin-left: 8px; }
+.step-next { margin-top: 26px; justify-content: flex-end; }
+.show-seg { display: inline-flex; margin-bottom: 14px; } #result .show-seg button { flex: none; padding: 6px 14px; font-size: 14px; }
+#result .grp-head [data-all-right] { margin-left: 8px; } .grp-head [data-all-right][hidden] { display: none; }
+#result .codes { display: grid; gap: 10px; }
+#result .cc { margin: 0; padding: 14px 16px; border: 1.5px solid transparent; border-radius: 14px; background: var(--surface-2); cursor: pointer; scroll-margin: 170px 0; }
+#result .cc::before { display: none; } #result .cc.f-off { display: none; }
+#result .cc:hover { background: var(--surface-3); }
+#result .cc.active { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--surface-2); }
+#result .cc.v-correct { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+#result .cc.v-wrong, #result .cc.v-replace, #result .cc.v-details { border-color: color-mix(in srgb, var(--critical) 50%, transparent); background: var(--surface-2); }
+.cc-top { display: flex; gap: 14px; align-items: flex-start; }
+#result .cc h4 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+#result .cc-line { margin: 3px 0 0; font-size: 15.5px; line-height: 1.4; color: var(--text-2); } #result .cc-line .cc-code { font: 700 16px var(--mono); color: var(--text); margin-right: 9px; }
+#result .cc-also { margin: 4px 0 0; font-size: 14px; color: var(--text-2); } #result .cc-also .quote-chip { font-size: 14px; margin: 0; }
+#result .cc-said { margin-top: 7px; } #result .cc-said .quote-chip { margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+#result .cc:not(.active) .cc-said .quote-chip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#result .cc-tags { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; } #result .cc-tags:empty { display: none; }
+.hcc-mini { display: inline-flex; gap: 9px; align-items: baseline; padding: 3px 10px; border-radius: 8px; background: var(--accent-wash); color: var(--text-2); font-size: 13px; }
+.hcc-mini i { font-style: normal; font-weight: 700; font-size: 12px; letter-spacing: .04em; color: var(--accent); } .hcc-mini b { font: 700 13.5px var(--mono); color: var(--text); }
+.hcc-mini .off b { text-decoration: line-through; opacity: .6; }
+#result .cc-look { margin: 9px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--text-2); } #result .cc-look b { color: var(--warning); margin-right: 5px; }
+#result .cc:not(.active) .cc-look { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+#result .cc .cc-body { display: none; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 15px; gap: 8px 16px; } #result .cc.active .cc-body { display: grid; }
+#result .cc-body dt { font-size: 14px; } #result .cc-body .cc-hcc { margin-top: 0; } #result .cc-body .pill { margin-right: 6px; }
+#result .cc .seg.verdict { flex-wrap: nowrap; gap: 8px; }
+#result .cc .seg.verdict button { flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; line-height: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-3); color: var(--text-2); box-shadow: none; }
+#result .cc:hover .seg.verdict button { background: var(--surface); }
+#result .cc .seg.verdict button svg { display: block; }
+#result .cc .seg.verdict button[data-kv="correct"]:hover { background: var(--good-wash); color: var(--good); } #result .cc .seg.verdict button[data-kv="wrong"]:hover { background: var(--crit-wash); color: var(--critical); }
+#result .cc .seg.verdict button[data-kv="correct"][aria-pressed="true"] { background: var(--good); color: var(--on-solid); } #result .cc .seg.verdict button[data-kv="wrong"][aria-pressed="true"] { background: var(--critical); color: var(--on-solid); }
+#result .cc .fix { margin: 12px 0 0; cursor: default; } #result .cc .fix:not([hidden]) { display: grid; gap: 10px; } #result .cc .fix-ask { font-weight: 600; font-size: 15px; }
+.ways { display: grid; gap: 6px; }
+.ways button { text-align: left; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: 500 15px var(--body); padding: 9px 13px; cursor: pointer; }
+.ways button::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; border: 2px solid var(--border-strong); vertical-align: -2px; }
+.ways button:hover { border-color: var(--accent); } .ways button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); } .ways button[aria-pressed="true"]::before { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 2px var(--surface); }
+#result .fix-reason[hidden], #result .codebox[hidden] { display: none; }
+#result .code-form { grid-template-columns: 1fr; padding: 14px 16px; margin: 0 0 14px; border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--surface-2); }
+#result .nmd { cursor: pointer; scroll-margin: 170px 0; } #result .nmd.active { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+#result .nmd .named { display: block; } #result .nmd .named b { display: block; } #result .nmd .named span { display: block; margin-top: 2px; } #result .nmd .nmd-why { font-size: 13.5px; color: var(--muted); }
+#result .nmd-add { grid-column: 1 / -1; justify-self: start; margin: -6px 0 8px 6px; display: none; } #result .nmd.active .nmd-add { display: block; }
+#result .sus { cursor: pointer; scroll-margin: 170px 0; } #result .sus-more { display: none; } #result .sus.active .sus-more { display: block; }
+#result .sus.active:not(.v-agree):not(.v-disagree) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+@media (max-width: 720px) {
+  #result .rv-steps { margin: 16px -16px 0; padding: 0 8px; width: calc(100% + 32px); } #result .rv-steps button { font-size: 15px; padding: 12px 8px 10px; }
+  #result .np-head { flex-wrap: wrap; } #result .np-head .seg { display: inline-flex; flex-wrap: nowrap; } #result .np-head .seg button { flex: none; padding: 8px 14px; }
+  #result .orig-view, #result .note-view { max-height: 42vh; }
+  #result .review, #result .review > *, #result .review-main > .card { min-width: 0; }
+  #result .cc .seg.verdict { display: inline-flex; } #result .cc .cc-body { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>
@@ -1008,7 +1070,7 @@
     <span class="spacer"></span>
     <button class="btn ghost sm" id="discard" type="button">Clear my checks</button>
     <button class="btn" id="train" type="button" title="Download this document with your checked answers, to fine-tune a model" hidden>Export for fine-tuning</button>
-    <button class="btn" id="mark-rest" type="button">Mark the unchecked details and codes right</button>
+    <button class="btn" id="mark-rest" type="button">Mark the other codes right</button>
     <button class="btn primary" id="finish" type="button">Finish this document</button>
   </div>
 </div>
@@ -1089,7 +1151,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "8662dd816717" };
+const APP = { version: "2.0.9", build: "3714157bdb93" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -2772,7 +2834,8 @@ function encCounts(x) {
   const add = (ids, m, bad) => { const to = new Set((ids || []).map((v) => of.get(v)).filter(Boolean)); for (const k of ["all", ...(to.size ? to : ["none"])]) { const c = out.get(k); c.all++; if (m) c.done++; if (bad) c.bad++; } };
   for (const e of entries(x.result)) { const m = rv.marks?.[e.key]; add(e.visits, m, m?.verdict === "wrong"); }
   for (const c of codesOf(x.result)) { const m = rv.codes?.[c.code]; add(visitIds(c), m, ["wrong", "replace"].includes(m?.verdict)); }
-  statedOf(x.result).forEach((c, i) => { const m = rv.named?.[i]; add(c.visits, m, m?.verdict === "wrong"); });
+  const stated = statedOf(x.result);
+  for (const i of tiesOf(x.result).loose) { const m = rv.named?.[i]; add(stated[i].visits, m, m?.verdict === "wrong"); }
   suspectsOf(x.result).forEach((c, i) => { const m = rv.suspects?.[i]; add(c.visits, m, m?.verdict === "disagree"); });
   return out;
 }
@@ -2995,7 +3058,7 @@ async function exportXlsx() {
     const by = HCC ? HCC_MODELS.map(([m, v]) => [m, v, hccFound(final, m, pt)]) : [];
     const of = (code, k) => (by[k]?.[2] || []).filter((h) => h.codes.some((c) => c.code === code)).map((h) => `HCC ${h.hcc}${h.counted ? "" : " (not counted)"}`).join(", ");
     for (const c of codesOf(x.result)) { const m = x.review?.codes?.[c.code];
-      codeRows.push([name, patient, c.code, c.description, c.condition || "", cap(c.severity || ""), [c.evidence || []].flat().join("\n"), of(c.code, 0), of(c.code, 1), "HIDE", m ? CODE_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.verdict === "replace" ? m.with || "" : "", m?.reason || ""]); }
+      codeRows.push([name, patient, c.code, c.description, c.condition || "", cap(c.severity || ""), [c.evidence || []].flat().join("\n"), of(c.code, 0), of(c.code, 1), "HIDE", m ? CODE_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.verdict === "replace" ? m.with || "" : "", codeWhy(m)]); }
     const extra = [...Object.entries(x.review?.codes || {}).filter(([, m]) => m.verdict === "replace").flatMap(([was, m]) => withList(m).map((code) => ({ code, title: "", reason: `In place of ${was}` }))), ...(x.review?.missedCodes || [])];
     for (const m of extra) codeRows.push([name, patient, m.code, m.title || CODES?.map.get(m.code)?.t || "", "", "", "", of(m.code, 0), of(m.code, 1), "Reviewer", "Added (missed by HIDE)", "", m.reason || ""]);
     for (const [m, v, list] of by) for (const h of list) hccRows.push([name, patient, v, `HCC ${h.hcc}`, h.label, h.codes.map((c) => c.code).join(", "), h.counted ? "Yes" : "No", hccWhy(m, h)]);
@@ -3093,7 +3156,7 @@ function reportData(list) {
       details: entries(x.result).map((e) => { const m = x.review?.marks?.[e.key]; return { key: e.key, kind: e.g, ...e.v, quote: e.quote,
         check: !m ? "not checked" : m.verdict === "correct" ? "right" : m.extra ? "should not be listed" : "wrong value", corrected: m && m.verdict !== "correct" && !m.extra ? m.fix || {} : undefined, note: m?.note || undefined }; }),
       missed: (x.review?.missed || []).map((m) => ({ kind: m.g, ...m.v, where: m.where || "" })),
-      codes: codesOf(x.result).map((c) => { const m = x.review?.codes?.[c.code]; return { code: c.code, description: c.description, condition: c.condition, severity: c.severity || undefined, check: CODE_CHECK(m).toLowerCase(), replace_with: m?.with || undefined, reason: m?.reason || undefined }; }),
+      codes: codesOf(x.result).map((c) => { const m = x.review?.codes?.[c.code]; return { code: c.code, description: c.description, condition: c.condition, severity: c.severity || undefined, check: CODE_CHECK(m).toLowerCase(), replace_with: m?.with || undefined, reason: codeWhy(m) || undefined }; }),
       codes_missed: x.review?.missedCodes || [],
       suspects_complete: x.result.suspects_complete !== false, suspects_left_out: x.result.suspects_left_out || 0,
       suspects: suspectsOf(x.result).map((u, k) => { const m = x.review?.suspects?.[k]; return { ...u, check: SUS_CHECK(m).toLowerCase(), note: m?.note || undefined }; }),
@@ -3164,7 +3227,7 @@ function reportMarkdown(list) {
   out.push("", `## ICD-10 codes the tester changed (${kcBad.length})`, "");
   if (kcBad.length) {
     out.push(`| Document | Code | Condition | Check | Right code | Tester's reason |`, `|---|---|---|---|---|---|`);
-    kcBad.forEach(({ n, c, m }) => out.push(`| ${n} | ${c.code} | ${mdCell(c.condition)} | ${CODE_CHECK(m)} | ${mdCell(m.verdict === "replace" ? m.with : "")} | ${mdCell(m.reason)} |`));
+    kcBad.forEach(({ n, c, m }) => out.push(`| ${n} | ${c.code} | ${mdCell(c.condition)} | ${CODE_CHECK(m)} | ${mdCell(m.verdict === "replace" ? m.with : "")} | ${mdCell(codeWhy(m))} |`));
   } else out.push("None.");
   out.push("", `## ICD-10 codes HIDE missed (${kcAdded.length})`, "");
   if (kcAdded.length) {
@@ -3976,12 +4039,10 @@ function susCard(u, i, m) {
         <button type="button" data-sv="agree" aria-pressed="${v === "agree"}">Reasonable</button>
         <button type="button" data-sv="disagree" aria-pressed="${v === "disagree"}">Not reasonable</button>
       </span></div>
-    ${u.why ? `<p class="sus-label">Why HIDE suspects it</p><p class="sus-why">${esc(u.why)}</p>` : ""}
-    ${u.question ? `<p class="sus-label">Question for the provider</p><p class="sus-why">${esc(u.question)}</p>` : ""}
+    ${u.why ? `<p class="sus-why">${esc(u.why)}</p>` : ""}
     ${u.doubt ? `<div class="callout warn" style="margin:6px 0">A reason to doubt this one: ${esc(u.doubt)}</div>` : ""}
-    ${u.evidence.length ? `<p class="sus-label">What in the document points to it <span>(click to see it)</span></p>` : ""}
     ${u.evidence.map((e) => `<button type="button" class="quote" title="Show this in the document" data-q="${esc(e.quote)}"><span class="kind">${esc(KIND_WORD[e.kind] || "Other")}</span><span>${esc(e.quote)}</span></button>`).join("")}
-    ${SUS_SOURCE[u.source] ? `<p class="sus-label">Who worked it out</p><p class="sus-why">${esc(SUS_SOURCE[u.source])}</p>` : ""}
+    ${u.question || SUS_SOURCE[u.source] ? `<div class="sus-more">${u.question ? `<p class="sus-label">Question for the provider</p><p class="sus-why">${esc(u.question)}</p>` : ""}${SUS_SOURCE[u.source] ? `<p class="sus-label">Who worked it out</p><p class="sus-why">${esc(SUS_SOURCE[u.source])}</p>` : ""}</div>` : ""}
     <div class="sus-fix" ${v === "disagree" ? "" : "hidden"}>${v === "disagree" ? susFix(m) : ""}</div>
   </article>`;
 }
@@ -4009,20 +4070,41 @@ function namedCodes(res, c) {
   const conds = (Array.isArray(res?.conditions) ? res.conditions : []).filter((k) => k && typeof k.condition === "string");
   return { coded: namedMatch(conds.filter((k) => typeof k.code === "string" && k.code), c), uncoded: namedMatch(conds.filter((k) => !k.code), c)[0] || null };
 }
-function namedCodesHtml(x, c) {
-  if (!x.result?.coding || !Array.isArray(x.result.conditions)) return "";
-  const { coded, uncoded } = namedCodes(x.result, c);
-  if (coded.length) return `<div class="nmd-codes">${coded.map((k) => `<div class="nmd-code"><div class="nmd-c"><b>${esc(k.code)}</b><span>${esc(k.description || "")}</span></div>${hccTagsOf(x, k.code)}</div>`).join("")}</div>`;
-  return `<div class="nmd-codes"><span class="hcc-tag none">${uncoded?.why_not_coded ? `Not coded: ${esc(uncoded.why_not_coded)}` : "No ICD-10 code for it: see the codes and the conditions not coded"}</span></div>`;
+/** The document's named conditions, each beside the code it belongs to: { byCode: code -> places, loose: the ones with no code, notCoded: places in
+ * the not-coded list that a loose one stands for }. One row on the screen is then one condition, with one check. */
+const tiesKept = new WeakMap();
+function tiesOf(res) {
+  if (tiesKept.has(res)) return tiesKept.get(res);
+  const t = { byCode: new Map(), codes: new Map(), loose: [], notCoded: new Map() }, listed = new Set(codesOf(res).map((c) => c.code));
+  const bare = (Array.isArray(res?.conditions) ? res.conditions : []).filter((k) => !k.code);
+  statedOf(res).forEach((c, i) => {
+    const { coded, uncoded } = namedCodes(res, c), codes = [...new Set(coded.map((k) => k.code))].filter((k) => listed.has(k));
+    if (!codes.length) { t.loose.push(i); if (uncoded) t.notCoded.set(i, bare.indexOf(uncoded)); return; }
+    t.codes.set(i, codes);
+    for (const k of codes) t.byCode.set(k, [...(t.byCode.get(k) || []), i]);
+  });
+  tiesKept.set(res, t);
+  return t;
 }
-function namedRow(c, i, m) {
-  const v = m?.verdict || "";
+/** A check on a code is a check on the condition it stands for: the named condition's own check follows it ("via"). One given by hand stays. */
+function followCodes(x, codes = null) {
+  const t = tiesOf(x.result), marks = (x.review.named ||= {}), km = x.review.codes || {};
+  for (const [i, mine] of t.codes) {
+    if (codes && !mine.some((c) => codes.includes(c)) || marks[i] && !marks[i].via) continue;
+    const ms = mine.map((c) => km[c]);
+    if (ms.some((m) => m && (m.verdict !== "wrong" || m.cond === "yes"))) marks[i] = { verdict: "correct", via: 1 };
+    else if (ms.every((m) => m?.verdict === "wrong" && m.cond === "no")) marks[i] = { verdict: "wrong", why: ms[0].why || "other", fix: "", note: ms[0].reason || "", via: 1 };
+    else delete marks[i];
+  }
+}
+function namedRow(x, c, i, m) {
+  const v = m?.verdict || "", at = tiesOf(x.result).notCoded.get(i), why = at != null && (x.result.conditions || []).filter((k) => !k.code)[at]?.why_not_coded;
   return `<div class="nmd ${v ? "v-" + v : ""}" data-nmd="${i}">
-    <button type="button" class="named quote-chip" data-q="${esc(c.quote || c.condition)}" title="Show where the document names it"><b>${esc(cap(c.condition))}</b><span>${c.quote ? "“" + esc(c.quote) + "”" : ""}</span></button>
-    <span class="seg verdict" role="group" aria-label="Does the document name this for the patient?">
-      <button type="button" data-nc="correct" title="Right" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
-      <button type="button" data-nc="wrong" title="Wrong" aria-label="Wrong" aria-pressed="${v === "wrong"}">${ICON_WRONG}</button></span>
-    ${cur() ? namedCodesHtml(cur(), c) : ""}
+    <button type="button" class="named quote-chip" data-q="${esc(c.quote || c.condition)}" data-n="${esc(c.condition)}" title="Show this in the document"><b>${esc(cap(c.condition))}</b><span>${c.quote ? "“" + esc(c.quote) + "”" : ""}</span>${why ? `<span class="nmd-why">No code: ${esc(why)}</span>` : ""}</button>
+    <span class="seg verdict" role="group" aria-label="Does the document say this about the patient?">
+      <button type="button" data-nc="correct" title="Right: the document says this about the patient (key 1)" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
+      <button type="button" data-nc="wrong" title="Wrong (key 2)" aria-label="Wrong" aria-pressed="${v === "wrong"}">${ICON_WRONG}</button></span>
+    <button class="add-link nmd-add" type="button" ${at != null ? `data-kc-from="${at}"` : `data-kc-named="${i}"`}>It needs a code</button>
     <div class="nmd-fix" ${v === "wrong" ? "" : "hidden"}>${v === "wrong" ? namedFix(m) : ""}</div></div>`;
 }
 function setNamed(i, v) {
@@ -4030,7 +4112,7 @@ function setNamed(i, v) {
   if (prev?.verdict === v) delete marks[i];  // pressing the chosen answer again unmarks it
   else marks[i] = v === "wrong" ? { verdict: "wrong", why: prev?.why || "", fix: prev?.fix || "", note: prev?.note || "" } : { verdict: "correct" };
   const row = $(`#result .nmd[data-nmd="${i}"]`), m = marks[i], now = m?.verdict || "";
-  row.className = "nmd " + (now ? "v-" + now : "");
+  row.className = "nmd " + (now ? "v-" + now : "") + (row.classList.contains("active") ? " active" : "");
   $$("[data-nc]", row).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nc === now)));
   const fix = $(".nmd-fix", row);
   fix.hidden = now !== "wrong";
@@ -4038,10 +4120,6 @@ function setNamed(i, v) {
   if (now === "wrong") $("[data-nc-why]", row).focus();
   changed();
 }
-const namedForm = () => `<b>Add a condition the document names that HIDE missed</b>
-  <div class="fix-grid"><label>Condition<input type="text" data-nm-new="condition"></label></div>
-  <input type="text" data-nm-new="where" placeholder="Where does the document say it? Paste or type the words" aria-label="Where the document says it">
-  <div class="row end"><button class="btn sm" type="button" data-nm-cancel>Cancel</button><button class="btn sm primary" type="button" data-nm-ok>Add to named conditions</button></div>`;
 // ---------------------------------------------------------------- ICD-10 codes and HCCs (the ICD-10 bench's, part of this one)
 
 let HCC = null;
@@ -4230,7 +4308,9 @@ function finalCodes(x) {
   (rv.missedCodes || []).forEach((m) => put(m.code));
   return out;
 }
-const CODE_CHECK = (m) => (!m ? "Not checked" : { correct: "Right", details: "Right code, wrong details", wrong: "Wrong", replace: "Needs a different code" }[m.verdict]);
+/** Why a code is wrong, in full: what the reviewer chose, and what they wrote. */
+const codeWhy = (m) => [m?.verdict === "wrong" && m.cond === "no" ? "The patient doesn't have it" : m?.verdict === "wrong" && m.cond === "yes" ? "True, but it shouldn't be coded" : "", m?.cond === "no" && m.why && m.why !== "other" ? NAMED_WHY[m.why] : "", (m?.reason || "").trim()].filter(Boolean).join(". ");
+const CODE_CHECK = (m) => (!m ? "Not checked" : m.verdict === "wrong" && m.cond ? (m.cond === "no" ? "Wrong: the patient doesn't have it" : "Wrong: true, but not to be coded") : { correct: "Right", details: "Right code, wrong details", wrong: "Wrong", replace: "Needs a different code" }[m.verdict]);
 const CONF = { high: ["good", "Sure"], medium: ["warn", "Fairly sure"], low: ["bad", "Not sure"] };
 const STATUS_TEXT = { suspected: "Uncertain in the document", history: "Past history", family_history: "Family history" };
 const SEV = { critical: "bad", serious: "warn", moderate: "", mild: "good", background: "" };
@@ -4247,23 +4327,51 @@ function hccTagsOf(x, code) {
       : `<span class="hcc-tag none"><span class="hcc-m">${name}</span>No HCC</span>`;
   }).join("")}</div>`;
 }
-function codeCard(x, c, i) {
+/** The code's HCCs in one small label; their names are in the open card. */
+function hccMini(x, code) {
+  if (!HCC) return "";
+  const all = codesOf(x.result), pt = hccPatient(x.result.coding);
+  const bits = HCC_MODELS.map(([m, name]) => { const h = hccFound(all, m, pt).filter((k) => k.codes.some((c) => c.code === code)); return h.length ? `<span class="${h.some((k) => k.counted) ? "" : "off"}" title="${esc(h.map((k) => `${name} HCC ${k.hcc}, ${k.label}${k.counted ? "" : `. ${hccWhy(m, k)}`}`).join("; "))}">${name} <b>${h.map((k) => esc(k.hcc)).join(", ")}</b></span>` : ""; }).filter(Boolean);
+  return bits.length ? `<span class="hcc-mini"><i>HCC</i>${bits.join("")}</span>` : "";
+}
+/** What can be wrong with a condition's row. The first and the last keep the condition; "no" and "yes" both take the code out. */
+const WRONG_WAYS = [["replace", "It needs a different code"], ["no", "The patient doesn't have this"], ["yes", "It's true, but it shouldn't be coded"], ["details", "The code is right, but the words shown for it are wrong"]];
+const wayOf = (m) => (!m ? "" : m.verdict === "wrong" ? m.cond || "" : m.verdict === "correct" ? "" : m.verdict);
+const NOT_THEIRS = ["denied", "maybe", "family", "past", "notone", "other"];
+function codeFix(m) {
+  const way = wayOf(m), ask = { details: DETAILS_ASK, yes: "Why not? For example: it's a symptom of another condition in this list.", no: "Anything to add? (optional)" }[way] || REASON_ASK;
+  return `<p class="fix-ask">What is wrong?</p>
+    <div class="ways" role="group" aria-label="What is wrong?">${WRONG_WAYS.map(([k, t]) => `<button type="button" data-kw="${k}" aria-pressed="${way === k}">${esc(t)}</button>`).join("")}</div>
+    <div class="codebox" ${way === "replace" ? "" : "hidden"}><input type="text" class="fix-code" placeholder="${withList(m).length ? WITH_MORE : WITH_ASK}" aria-label="The right code"><div class="code-check"></div>
+      <ul class="item-list with-list">${withList(m).map((w) => `<li><b class="mono">${esc(w)}</b><span class="grow">${esc(CODES?.map.get(w)?.t || "")}</span><button class="btn sm" type="button" data-unwith="${esc(w)}">Remove</button></li>`).join("")}</ul></div>
+    ${way === "no" ? `<select data-kw-why aria-label="Why the patient doesn't have it"><option value="">What does the document say?</option>${NOT_THEIRS.map((k) => `<option value="${k}" ${m.why === k ? "selected" : ""}>${esc(k === "other" ? "Something else" : NAMED_WHY[k])}</option>`).join("")}</select>` : ""}
+    <textarea class="fix-reason" placeholder="${esc(ask)}" aria-label="Reason" ${way || m.reason ? "" : "hidden"}>${esc(m.reason || "")}</textarea>`;
+}
+function codeCard(x, c) {
   const m = x.review.codes[c.code] || {}, v = m.verdict || "", enc = encOf(x), here = enc?.ids && (c.found_in || []).filter((f) => enc.ids.has(String(f.visit))).flatMap((f) => f.evidence || []), quotes = (here?.length ? here : [c.evidence || []].flat()).filter(Boolean);
-  const pills = [sevPill(c.severity), c.confidence && CONF[c.confidence] ? `<span class="pill ${CONF[c.confidence][0]}">${CONF[c.confidence][1]}</span>` : "", c.needs_review ? '<span class="pill warn">Please check this one</span>' : "",
-    c.part === "history" ? '<span class="pill">From the rest of the document</span>' : "", STATUS_TEXT[c.status] ? `<span class="pill">${STATUS_TEXT[c.status]}</span>` : "",
-    (c.written || []).length ? `<span class="pill">Doctor wrote: ${esc([...new Set(c.written)].join(", "))}</span>` : ""].join("");
-  const rows = [c.condition ? `<dt>Condition</dt><dd>${esc(c.condition)}</dd>` : "", c.reason ? `<dt>Why this code</dt><dd>${esc(c.reason)}</dd>` : "",
-    (c.review_reasons || []).length ? `<dt>Please check</dt><dd>${c.review_reasons.map(esc).join("<br>")}</dd>` : "",
-    quotes.length ? `<dt><button type="button" class="quote-chip" data-q="${esc(quotes[0])}" data-n="${esc(c.condition || "")}" title="Show this in the document">In the document</button></dt><dd>${quotes.map((q) => `<button type="button" class="quote-chip" data-q="${esc(q)}" data-n="${esc(c.condition || "")}" title="Show this in the document">“${esc(q)}”</button>`).join("<br>")}</dd>` : ""].join("");
-  const b = (k, text) => `<button type="button" data-kv="${k}" data-v="${k}" aria-pressed="${v === k}">${text}</button>`;
-  return `<article class="cc ${v ? "v-" + v : ""}" data-code="${esc(c.code)}">
-    <div class="cc-head"><span class="seq">${i + 1}</span><div class="cc-title"><div class="cc-code">${esc(c.code)}</div><div class="cc-desc">${esc(c.description)}</div>${hccTagsOf(x, c.code)}<div class="cc-pills">${pills}</div></div></div>
+  const name = cap(String(c.condition || c.description || c.code)), stated = statedOf(x.result), names = (tiesOf(x.result).byCode.get(c.code) || []).map((i) => ({ ...stated[i], m: x.review.named[i] }));
+  const own = nstems(name), others = names.filter((n) => !nsub(nstems(n.condition), own));  // a name the row doesn't show yet: what is being approved is said
+  const hand = names.filter((n) => n.m && !n.m.via && n.m.verdict === "wrong");
+  const chip = (q) => `<button type="button" class="quote-chip" data-q="${esc(q)}" data-n="${esc(c.condition || "")}" title="Show this in the document">“${esc(q)}”</button>`;
+  const pills = [c.confidence && CONF[c.confidence] ? `<span class="pill ${CONF[c.confidence][0]}">HIDE is ${CONF[c.confidence][1].toLowerCase()}</span>` : "", sevPill(c.severity), c.part === "history" ? '<span class="pill">From the rest of the document</span>' : ""].join("");
+  const rows = [c.reason ? `<dt>Why this code</dt><dd>${esc(c.reason)}</dd>` : "", (c.written || []).length ? `<dt>Doctor wrote</dt><dd>${esc([...new Set(c.written)].join(", "))}</dd>` : "",
+    quotes.length > 1 ? `<dt>Also says</dt><dd>${quotes.slice(1).map(chip).join("<br>")}</dd>` : "", `<dt>HCC</dt><dd>${hccTagsOf(x, c.code)}</dd>`, pills ? `<dt>HIDE's view</dt><dd>${pills}</dd>` : ""].join("");
+  const bad = v && v !== "correct";
+  return `<article class="cc ${v ? "v-" + v : ""}" data-code="${esc(c.code)}"${c.needs_review ? " data-look" : ""}>
+    <div class="cc-top"><div class="cc-title">
+        <h4>${esc(name)}</h4>
+        <p class="cc-line"><b class="cc-code">${esc(c.code)}</b><span>${nwords(c.description) === nwords(name) ? "" : esc(c.description)}</span></p>
+        ${others.length ? `<p class="cc-also">Also covers: ${others.map((n) => `<button type="button" class="quote-chip" data-q="${esc(n.quote || n.condition)}" data-n="${esc(n.condition)}" title="Show this in the document">${esc(n.condition)}</button>`).join(", ")}</p>` : ""}
+      </div>
+      <div class="cc-side"><span class="seg verdict" role="group" aria-label="Is ${esc(c.code)} right for this patient?">
+        <button type="button" data-kv="correct" title="Right (key 1)" aria-label="Right" aria-pressed="${v === "correct"}">${ICON_RIGHT}</button>
+        <button type="button" data-kv="wrong" title="Something is wrong (key 2)" aria-label="Something is wrong" aria-pressed="${!!bad}">${ICON_WRONG}</button></span></div></div>
+    ${quotes[0] ? `<div class="cc-said">${chip(quotes[0])}</div>` : ""}
+    <div class="cc-tags">${hccMini(x, c.code)}${STATUS_TEXT[c.status] ? `<span class="pill">${STATUS_TEXT[c.status]}</span>` : ""}</div>
+    ${c.needs_review ? `<p class="cc-look"><b>Look closer</b> ${(c.review_reasons || []).map((r) => esc(cap(String(r)))).join("<br>") || "HIDE isn't certain about this one."}</p>` : ""}
+    ${hand.length ? `<p class="cc-look">You marked “${esc(hand.map((n) => n.condition).join("”, “"))}” wrong earlier.</p>` : ""}
+    <div class="fix" ${bad ? "" : "hidden"}>${bad ? codeFix(m) : ""}</div>
     <dl class="cc-body">${rows}</dl>
-    <div class="cc-actions"><span class="seg verdict" role="group" aria-label="Is ${esc(c.code)} right?">${b("correct", "✓ Correct")}${b("details", "✓ Right code, wrong details")}${b("wrong", "✕ Wrong: remove it")}${b("replace", "↺ Needs a different code")}</span></div>
-    <div class="fix" ${["wrong", "replace", "details"].includes(v) ? "" : "hidden"}>
-      <div class="codebox" ${v === "replace" ? "" : "hidden"}><input type="text" class="fix-code" placeholder="${withList(m).length ? WITH_MORE : WITH_ASK}" aria-label="The right code"><div class="code-check"></div>
-        <ul class="item-list with-list">${withList(m).map((w) => `<li><b class="mono">${esc(w)}</b><span class="grow">${esc(CODES?.map.get(w)?.t || "")}</span><button class="btn sm" type="button" data-unwith="${esc(w)}">Remove</button></li>`).join("")}</ul></div>
-      <textarea class="fix-reason" placeholder="${v === "details" ? DETAILS_ASK : REASON_ASK}" aria-label="Reason">${esc(m.reason || "")}</textarea></div>
   </article>`;
 }
 /** The document's HCCs in both versions, from the codes as the reviewer leaves them. */
@@ -4275,36 +4383,60 @@ function hccBox(x) {
     return `<div class="glance"><h4>${esc(HCC.models[m].name)} <span class="count">${n}</span></h4>${list.map((h) => `<div class="hcc-row ${h.counted ? "" : "off"}"><b>HCC ${esc(h.hcc)}</b><span class="grow">${esc(h.label)}<br><span class="sub">${esc(h.codes.map((k) => k.code).join(", "))}${h.counted ? "" : ". " + esc(hccWhy(m, h))}</span></span></div>`).join("") || '<p class="sub">No HCC in this version.</p>'}</div>`;
   }).join("")}</div>`;
 }
-function codeSection(x, enc = null) {
-  const res = x.result, rv = x.review;
-  if (!("coding" in res)) return "";  // read by the details-only model
-  const list = codesOf(res).filter((c) => inEnc(enc, visitIds(c))), edges = (res.coding?.edge_cases || []).filter((e) => inEnc(enc, visitIds(e)));
-  const rest = (res.conditions || []).filter((c) => !c.code).map((c, i) => [c, i]).filter(([c]) => inEnc(enc, visitIds(c))), added = rv.missedCodes.map((m, i) => [m, i]).filter(([m]) => inEnc(enc, visitIds(m)));
+let condShow = "all";  // the rows shown: "all", "look" (HIDE asks for a closer look) or "open" (not checked yet)
+function condSection(x, enc = null) {
+  const res = x.result, rv = x.review, coded = "coding" in res;
+  const list = codesOf(res).filter((c) => inEnc(enc, visitIds(c))), stated = statedOf(res), ties = tiesOf(res);
+  const loose = ties.loose.map((i) => [stated[i], i]).filter(([c]) => inEnc(enc, c.visits)), taken = new Set(ties.notCoded.values());
+  const rest = (res.conditions || []).filter((c) => !c.code).map((c, i) => [c, i]).filter(([c, i]) => !taken.has(i) && inEnc(enc, visitIds(c)));
+  const codes = rv.missedCodes.map((m, i) => [m, i]).filter(([m]) => inEnc(enc, visitIds(m))), names = rv.missedNamed.map((m, i) => [m, i]).filter(([m]) => inEnc(enc, visitIds(m)));
   const quote = (q, name = "") => (q ? `<br><button type="button" class="quote-chip" data-q="${esc(q)}" data-n="${esc(name)}" title="Show this in the document">“${esc(q)}”</button>` : "");
-  return `<section class="grp" data-g="codes"><div class="grp-head"><h3>Recommended ICD-10 codes <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-kc-add>+ Add a code HIDE missed</button></div>
-    ${res.coding ? "" : '<div class="callout warn" style="margin-bottom:10px">The coding step did not finish for this document, so it has no codes. Read it again to try once more.</div>'}
-    ${list.some((c) => c.severity) ? '<p class="sub">Most serious condition first. How serious is the AI\'s reading, only to put the list in order: it never changes a code. "Background" is a past condition, a status, a long-term medicine or family history.</p>' : ""}
-    <div class="codes">${list.map((c, i) => codeCard(x, c, i)).join("") || (res.coding ? '<p class="sub quiet-line">HIDE recommends no codes here.</p>' : "")}</div>
-    <div class="code-form" id="code-form" hidden><div class="codebox"><input type="text" id="kc-code" placeholder="Type the code, or words to search for it" aria-label="The missing code"><div class="code-check" id="kc-check"></div></div>
-      <input type="text" id="kc-reason" placeholder="What in the document shows this code is needed?" aria-label="Reason"><button class="btn primary" type="button" data-kc-ok>Add this code</button></div>
-    ${added.length ? `<ul class="item-list missed-list">${added.map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b class="mono">${esc(m.code)}</b> ${esc(m.title)}<br><span class="sub">${esc(m.reason)}</span></span><button class="btn sm" type="button" data-unkc="${i}">Remove</button></li>`).join("")}</ul>` : ""}
-    ${rest.length ? `<details class="fold" id="not-coded"><summary>Not coded (${rest.length})</summary><p class="sub">Conditions HIDE read but gives no code, and why. If one should be coded, add it to the list.</p><ul class="item-list one-list">${rest.map(([c, i]) => `<li class="one-row"><span class="grow"><b>${esc(cap(String(c.condition || "")))}</b>${c.needs_review ? ' <span class="pill warn">Please check</span>' : ""}<br><span class="sub">${esc(c.why_not_coded || "")}</span>${quote(c.quotes?.[0], c.condition)}</span><button class="btn sm" type="button" data-kc-from="${i}">Add to codes</button></li>`).join("")}</ul></details>` : ""}
-    ${edges.length ? `<details class="fold"><summary>Points to check about the codes (${edges.length})</summary><ul class="item-list">${edges.map((e) => `<li><span class="pill ${e.severity === "error" ? "bad" : e.severity === "warning" ? "warn" : ""}">${esc(cap(e.severity || "note"))}</span><span class="grow">${esc(e.message)}</span></li>`).join("")}</ul></details>` : ""}
+  const look = list.filter((c) => c.needs_review).length, show = (k, t) => `<button type="button" data-show="${k}" aria-pressed="${condShow === k}">${t}</button>`;
+  return `<section class="grp" data-g="codes"><div class="grp-head"><h3>Conditions and their codes <span class="count">${list.length}</span></h3>${coded ? '<button class="add-link" type="button" data-kc-add>+ Add one HIDE missed</button>' : ""}</div>
+    ${coded && !res.coding ? '<div class="callout warn" style="margin-bottom:10px">The coding step did not finish for this document, so it has no codes. Read it again to try once more.</div>' : ""}
+    ${!Array.isArray(res.suspects) ? '<div class="callout">This document was read before HIDE listed conditions. <button class="btn sm" type="button" data-reread style="margin-left:8px">Read it again</button></div>' : ""}
+    ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking at the conditions in this document, so some may be missing.</div>' : ""}
+    <p class="sub sec-ask">Is each condition right for this patient, with the right code? One ✓ covers both.</p>
+    ${list.length > 3 ? `<div class="seg show-seg" role="group" aria-label="Show">${show("all", "All")}${look ? show("look", `Look closer (${look})`) : ""}${show("open", "Not checked yet")}</div>` : ""}
+    <div class="code-form" id="code-form" hidden><div class="codebox"><input type="text" id="kc-code" placeholder="The condition's name, or its code" aria-label="The missing condition or code"><div class="code-check" id="kc-check"></div></div>
+      <input type="text" id="kc-reason" placeholder="Where does the document say it? Paste or type the words" aria-label="Where the document says it">
+      <div class="row end"><button class="btn sm" type="button" data-kc-cancel>Cancel</button><button class="btn sm" type="button" data-kc-nocode>Add without a code</button><button class="btn sm primary" type="button" data-kc-ok>Add with this code</button></div></div>
+    ${codes.length || names.length ? `<ul class="item-list missed-list">${codes.map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b class="mono">${esc(m.code)}</b> ${esc(m.title)}<br><span class="sub">${esc(m.reason)}</span></span><button class="btn sm" type="button" data-unkc="${i}">Remove</button></li>`).join("")}${names.map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b> <span class="sub">no code given</span>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span><button class="btn sm" type="button" data-unnm="${i}">Remove</button></li>`).join("")}</ul>` : ""}
+    <div class="codes">${list.map((c) => codeCard(x, c)).join("") || (res.coding ? '<p class="sub quiet-line">HIDE recommends no codes here.</p>' : "")}</div>
+    <p class="sub quiet-line" id="none-shown" hidden>Nothing left here. Press All to see every condition.</p>
   </section>
-  ${enc ? "" : `<section class="grp" data-g="hcc"><div class="grp-head"><h3>HCC codes, both versions</h3></div>
-    <p class="sub">From the codes above, as you leave them: your changes count at once. When two HCCs are of one family, CMS counts only the more severe one.</p><div id="hcc-box">${hccBox(x)}</div></section>`}`;
+  ${loose.length ? `<section class="grp" data-g="named"><div class="grp-head"><h3>Mentioned, without a code <span class="count">${loose.length}</span></h3></div>
+    <p class="sub sec-ask">Mark ✓ if the document says this about the patient.</p>
+    <div class="named-list">${loose.map(([c, i]) => namedRow(x, c, i, rv.named[i])).join("")}</div></section>` : ""}
+  ${rest.length ? `<details class="fold" id="not-coded"><summary>Not coded, nothing to check (${rest.length})</summary><p class="sub">Other things HIDE read and gave no code, and why. Only act if one of them should have a code.</p><ul class="item-list one-list">${rest.map(([c, i]) => `<li class="one-row"><span class="grow"><b>${esc(cap(String(c.condition || "")))}</b><br><span class="sub">${esc(c.why_not_coded || "")}</span>${quote(c.quotes?.[0], c.condition)}</span><button class="btn sm" type="button" data-kc-from="${i}">It needs a code</button></li>`).join("")}</ul></details>` : ""}
+  ${enc || !coded ? "" : `<details class="fold" id="hcc-fold"><summary>HCCs from these codes <span class="sub" id="hcc-sum"></span></summary>
+    <p class="sub">From the codes as you leave them. When two HCCs are of one family, CMS counts only the more severe one.</p><div id="hcc-box">${hccBox(x)}</div></details>`}`;
+}
+/** The filter above the conditions. It is applied when pressed, so a row never vanishes under the reviewer's hand. */
+function applyShow() {
+  const x = cur(), rows = $$("#result .cc[data-code]");
+  rows.forEach((r) => r.classList.toggle("f-off", condShow === "look" ? !r.hasAttribute("data-look") : condShow === "open" ? !!x.review.codes[r.dataset.code] : false));
+  $$("#result [data-show]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.show === condShow)));
+  if ($("#none-shown")) $("#none-shown").hidden = !rows.length || rows.some((r) => !r.classList.contains("f-off"));
+}
+/** The points the ICD-10 step raised about its codes. */
+function edgeSection(res, enc) {
+  const edges = (res.coding?.edge_cases || []).filter((e) => inEnc(enc, visitIds(e)));
+  return edges.length ? `<details class="fold"><summary>HIDE's notes on the codes (${edges.length})</summary><ul class="item-list">${edges.map((e) => `<li><span class="pill ${e.severity === "error" ? "bad" : e.severity === "warning" ? "warn" : ""}">${esc(cap(e.severity || "note"))}</span><span class="grow">${esc(e.message)}</span></li>`).join("")}</ul></details>` : "";
 }
 function redrawCode(x, code, focus) {
   const list = codesOf(x.result).filter((c) => inEnc(encOf(x), visitIds(c))), i = list.findIndex((c) => c.code === code), old = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
   if (!old || i < 0) return;
-  old.outerHTML = codeCard(x, list[i], i);
+  const on = old.classList.contains("active");
+  old.outerHTML = codeCard(x, list[i]);
   const card = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
+  card.classList.toggle("active", on);
   wireCode(card);
   if (focus) $(focus, card)?.focus();
 }
 function wireCode(card) {
   const code = card.dataset.code;
-  codeInput($(".fix-code", card), $(".code-check", card), null, (r) => {
+  if ($(".fix-code", card)) codeInput($(".fix-code", card), $(".code-check", card), null, (r) => {
     const x = cur(), m = x?.review.codes[code];
     if (!m || m.verdict !== "replace" || !r.code) return;
     if (r.code === code) { toast(`${code} is the code you are replacing. Type the code it should be.`, "err"); return; }
@@ -4312,24 +4444,34 @@ function wireCode(card) {
     changed(); redrawCode(x, code);
   });
 }
+/** Marks a condition's row: "correct", or "wrong" with what is wrong still to be chosen. Pressing the chosen answer again unmarks it. */
+function setCode(x, code, v) {
+  const marks = x.review.codes, prev = marks[code], bad = prev && prev.verdict !== "correct";
+  if (v === "correct" ? prev?.verdict === "correct" : bad) delete marks[code];
+  else marks[code] = v === "correct" ? { verdict: "correct" } : { verdict: "wrong", reason: prev?.reason || "" };
+  followCodes(x, [code]); changed(); redrawCode(x, code, marks[code]?.verdict === "wrong" ? ".ways button" : "");
+}
 function wireCodes() {
   $$("#result .cc[data-code]").forEach(wireCode);
   if ($("#kc-code")) codeInput($("#kc-code"), $("#kc-check"), () => {});
 }
 /** Clicks in the codes section; true when it was one. */
 function codeClick(e, x) {
-  const kv = e.target.closest("[data-kv]"), un = e.target.closest("[data-unwith]"), from = e.target.closest("[data-kc-from]"), gone = e.target.closest("[data-unkc]");
-  if (kv) {
-    const code = kv.closest(".cc").dataset.code, marks = x.review.codes, prev = marks[code], v = kv.dataset.kv;
-    if (prev?.verdict === v) delete marks[code]; else marks[code] = { ...prev, verdict: v };  // pressing the chosen answer again unmarks it
-    changed(); redrawCode(x, code, !marks[code] ? "" : v === "replace" ? ".fix-code" : v === "correct" ? "" : ".fix-reason");
+  const kv = e.target.closest("[data-kv]"), kw = e.target.closest("[data-kw]"), un = e.target.closest("[data-unwith]"), from = e.target.closest("[data-kc-from]"), nm = e.target.closest("[data-kc-named]"), gone = e.target.closest("[data-unkc]"), sh = e.target.closest("[data-show]");
+  if (sh) { condShow = sh.dataset.show; applyShow(); active = 0; setActive(0, false); return true; }
+  if (kv) setCode(x, kv.closest(".cc").dataset.code, kv.dataset.kv);
+  else if (kw) {
+    const code = kw.closest(".cc").dataset.code, prev = x.review.codes[code] || {}, k = kw.dataset.kw, keep = { reason: prev.reason || "" };
+    x.review.codes[code] = k === "replace" ? { verdict: "replace", with: prev.with || "", ...keep } : k === "details" ? { verdict: "details", ...keep } : { verdict: "wrong", cond: k, ...(k === "no" && prev.why ? { why: prev.why } : {}), ...keep };
+    followCodes(x, [code]); changed(); redrawCode(x, code, k === "replace" ? ".fix-code" : k === "no" ? "[data-kw-why]" : ".fix-reason");
   } else if (un) {
     const code = un.closest(".cc").dataset.code, m = x.review.codes[code];
     m.with = withList(m).filter((c) => c !== un.dataset.unwith).join(", ");
     changed(); redrawCode(x, code);
-  } else if (e.target.closest("[data-kc-add]") || from) {
-    const form = $("#code-form"), c = from && x.result.conditions.filter((k) => !k.code)[+from.dataset.kcFrom];
-    form.hidden = !from && !form.hidden;
+  } else if (e.target.closest("[data-kc-add]") || from || nm) {
+    const said = nm && statedOf(x.result)[+nm.dataset.kcNamed];
+    const form = $("#code-form"), c = said ? { condition: said.condition, quotes: [said.quote] } : from && x.result.conditions.filter((k) => !k.code)[+from.dataset.kcFrom];
+    form.hidden = !c && !form.hidden;
     if (form.hidden) return true;
     // the code HIDE held back, when it says which; else the condition's words, to search with
     const held = c && !/unrelated|nothing to do with/.test(c.why_not_coded || "") && String(c.why_not_coded || "").match(/^[A-Z]\d[0-9A-Z](?:\.[0-9A-Z]{1,4})?(?= )/)?.[0];
@@ -4339,6 +4481,14 @@ function codeClick(e, x) {
     $("#kc-code").focus({ preventScroll: true });
     if (c) $("#kc-code").dispatchEvent(new Event("input"));
   } else if (e.target.closest("[data-kc-ok]")) addCode(x);
+  else if (e.target.closest("[data-kc-cancel]")) { $("#code-form").hidden = true; $("#kc-code").value = $("#kc-reason").value = ""; }
+  else if (e.target.closest("[data-kc-nocode]")) {
+    const condition = $("#kc-code").value.trim(), where = $("#kc-reason").value.trim();
+    if (!condition) { toast("Type the condition's name first.", "err"); $("#kc-code").focus(); return true; }
+    x.review.missedNamed.push({ condition, where, ...addedIn(x) });
+    changed(); keepScroll(renderResult);
+    toast("Added. Thank you: this is exactly what improves HIDE.");
+  }
   else if (gone) { x.review.missedCodes.splice(+gone.dataset.unkc, 1); changed(); keepScroll(renderResult); }
   else return false;
   return true;
@@ -4346,8 +4496,8 @@ function codeClick(e, x) {
 async function addCode(x) {
   await loadCodes().catch(() => {});
   const r = checkCode($("#kc-code").value), reason = $("#kc-reason").value.trim();
-  if (!/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/.test(r.code)) { toast("Pick a code from the list, or type one, such as E11.9.", "err"); $("#kc-code").focus(); return; }
-  if (!reason) { toast("Please add the reason: what in the document shows this code is needed?", "err"); $("#kc-reason").focus(); return; }
+  if (!/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/.test(r.code)) { toast("Pick a code from the list, or press Add without a code.", "err"); $("#kc-code").focus(); return; }
+  if (!reason) { toast("Please add where the document says it.", "err"); $("#kc-reason").focus(); return; }
   if (codesOf(x.result).some((c) => c.code === r.code) || x.review.missedCodes.some((m) => m.code === r.code)) { toast(`${r.code} is already in the list.`, "err"); return; }
   x.review.missedCodes.push({ code: r.code, title: r.title, reason, ...addedIn(x) });
   changed(); keepScroll(renderResult);
@@ -4358,7 +4508,7 @@ function codeReport(list) {
   return { report: "ICD-10 coder manual test", app: APP, tester: settings.name || "", created: new Date().toISOString(),
     cases: list.filter((x) => x.result.coding).map((x, i) => ({ case: i + 1, note: x.text, comment: x.review?.comment || "",
       coder_codes: codesOf(x.result).map((c) => { const m = x.review?.codes?.[c.code]; return { code: c.code, description: c.description, condition: c.condition, part: c.part, confidence: c.confidence, needs_review: !!c.needs_review, evidence: [c.evidence || []].flat(),
-        verdict: m?.verdict || "not checked", replace_with: m?.with || null, tester_reason: m?.reason || null }; }),
+        verdict: m?.verdict || "not checked", replace_with: m?.with || null, tester_reason: codeWhy(m) || null }; }),
       missed: x.review?.missedCodes || [], not_coded: x.result.coding.not_coded || [],
       hcc_identified: HCC ? Object.fromEntries(HCC_MODELS.map(([m]) => [m, hccFound(finalCodes(x), m, hccPatient(x.result.coding)).map((h) => ({ hcc: h.hcc, label: h.label, codes: h.codes.map((k) => k.code), counted: h.counted }))])) : {} })) };
 }
@@ -4371,16 +4521,11 @@ function exportCodes() {
 
 /** What else the full service adds: the record sorted under its categories, and the quality measures. To read, not to mark. */
 const MEASURE = { met: "good", "not met": "warn", unknown: "", excluded: "", "not applicable": "" };
-function glanceSection(res) {
-  const val = (o) => (o && o.value != null && o.value !== "" ? String(o.value) : "");
-  const facts = [["Name", val(res.patient?.name)], ["Age", val(res.patient?.age)], ["Sex", cap(val(res.patient?.sex))], ["Born", val(res.patient?.dob)], ["MRN", val(res.patient?.mrn)], ["Account", val(res.patient?.account)]].filter(([, v]) => v);
-  const visit = [["Date of service", val(res.encounter?.date_of_service)], ["Admitted", val(res.encounter?.admission_date)], ["Discharged", val(res.encounter?.discharge_date)],
-    ...(res.visit || []).map((v) => [cap(String(v.field || "")), String(v.value || "")])].filter(([, v]) => v);
-  const team = (res.providers || []).map((p) => [p.name || p.organization, [cap(p.role || ""), p.specialty, p.name ? p.organization : ""].filter(Boolean).join(", ")]).filter(([n]) => n);
-  const block = (title, rows, none) => `<div class="glance"><h4>${title}</h4>${rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : `<p class="sub">${none}</p>`}</div>`;
-  const glance = `<section class="grp" data-g="one-glance"><div class="grp-head"><h3>Extracted data</h3></div>
-    <div class="glances">${block("Patient", facts, "The document doesn't say.")}${block("Visit", visit, "The document doesn't say.")}${block("Care providers", team, "None named in the document.")}</div></section>`;
-  return glance;
+/** The steps that did not finish, said on top of every page. */
+function failedSteps(res) {
+  const STEP = { extract: "reading the details", organise: "sorting the document", conditions: "reading the conditions", understand: "judging the facts together", code: "finding the codes", suspect: "the suspecting questions", quality: "the quality measures" };
+  const failed = Object.entries(res.steps || {}).filter(([, s]) => s && s.complete === false).map(([k]) => STEP[k] || k);
+  return failed.length ? `Not everything was done for this document. These steps did not finish: ${failed.join(", ")}. Something may be missing: read it again.` : "";
 }
 function wholeSection(res) {
   if (!res.record && !Array.isArray(res.conditions)) return "";
@@ -4404,37 +4549,21 @@ function wholeSection(res) {
     ${res.quality.approved ? "" : '<div class="callout warn" style="margin-bottom:10px">Draft questions: a clinician has not approved them yet.</div>'}
     <ul class="item-list one-list">${ms.map((m) => `<li class="one-row"><span class="pill ${MEASURE[m.status] || ""}">${esc(cap(m.status))}</span><span class="grow"><b>${esc(m.name)}</b> <span class="sub">${esc(m.id)}</span><br><span class="sub">${esc(m.why)}</span>${m.evidence?.[0] ? "<br>" + quote(m.evidence[0].quote) : ""}</span></li>`).join("")}</ul>
     ${na ? `<p class="sub quiet-line">${na} more don't apply to this patient.</p>` : ""}</section>` : "";
-  const STEP = { extract: "reading the details", organise: "sorting the document", conditions: "reading the conditions", understand: "judging the facts together", code: "finding the codes", suspect: "the suspecting questions", quality: "the quality measures" };
-  const failed = Object.entries(res.steps || {}).filter(([, s]) => s && s.complete === false).map(([k]) => STEP[k] || k);
-  const warn = failed.length ? `<div class="callout warn" style="margin-bottom:14px"><b>Not everything was done.</b> These steps did not finish: ${esc(failed.join(", "))}. What is missing below may be there in the document: read it again.</div>` : "";
-  return warn + understood + rec + quality;
+  return quality + understood + rec;
 }
-/** The section of conditions: the ones the document names, and the suspected: HIDE's, the ones the reviewer added, and the form to add one. */
+/** The suspected conditions: HIDE's, the ones the reviewer added, and the form to add one. */
 function suspectSection(x, enc = null) {
   const res = x.result, rv = x.review, here = (all) => all.map((c, i) => [c, i]).filter(([c]) => inEnc(enc, c.visits || visitIds(c))), list = here(suspectsOf(res));
-  if (!Array.isArray(res.suspects)) return `<section class="grp" data-g="suspects"><div class="grp-head"><h3>Conditions</h3></div>
-    <div class="callout">This document was read before HIDE listed conditions. <button class="btn sm" type="button" data-reread style="margin-left:8px">Read it again</button></div></section>`;
+  if (!Array.isArray(res.suspects)) return "";
   const added = here(rv.missedSuspects).map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.why ? `<br><span class="sub">${esc(m.why)}</span>` : ""}</span>
     <button class="btn sm" type="button" data-unsus="${i}">Remove</button></li>`).join("");
-  const named = here(statedOf(res));
-  const namedAdded = here(rv.missedNamed).map(([m, i]) => `<li><span class="pill warn">Added by you</span><span class="grow"><b>${esc(m.condition)}</b>${m.where ? `<br><span class="sub">${esc(m.where)}</span>` : ""}</span>
-    <button class="btn sm" type="button" data-unnm="${i}">Remove</button></li>`).join("");
-  return `<section class="grp" data-g="suspects">
-    <div class="grp-head"><h3>Conditions named in the document <span class="count">${named.length}</span></h3><button class="add-link" type="button" data-nm-add>+ Add one HIDE missed</button></div>
-    ${res.suspects_complete === false ? '<div class="callout warn" style="margin-bottom:10px">HIDE couldn\'t finish looking at the conditions in this document, so some may be missing.</div>' : ""}
-    ${named.length ? `<div class="named-list">${named.map(([c, i]) => namedRow(c, i, rv.named[i])).join("")}</div>`
-      : '<p class="sub quiet-line">HIDE found no condition that this document names. If it names one, add it.</p>'}
-    ${namedAdded ? `<ul class="item-list missed-list">${namedAdded}</ul>` : ""}
-    <div class="miss-form" id="named-form" hidden></div>
-  </section>
-  <section class="grp sus-sec" data-g="suspected">
+  return `<section class="grp" data-g="suspected">
     <div class="grp-head"><h3>Suspected conditions <span class="count">${list.length}</span></h3><button class="add-link" type="button" data-sus-add>+ Add one HIDE missed</button></div>
-    <p class="sus-intro"><b>These are questions, not diagnoses.</b> The document never names these conditions, but a medicine, a result or a finding in it points to them. HIDE raises them so a clinician can decide.
-      Mark one <b>Reasonable</b> if the evidence is good enough to ask the provider about it, even if you aren't sure the patient has it. <b>Strong evidence</b> means at least two facts of different kinds, such as a medicine and a lab result; anything less is <b>moderate</b>. Signs with many other causes, such as using a cane, are shown but don't count.</p>
-    ${list.length ? `<div class="sus-list">${list.map(([u, i]) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing in this document. If you would, add it.</p>'}
-    ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a named condition, or evidence that isn't in the document.</p>` : ""}
-    ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
+    <p class="sub sec-ask">The document doesn't name these, but something in it points to them. Is the evidence good enough to ask the provider? You don't need to be sure the patient has it.</p>
     <div class="miss-form" id="sus-form" hidden></div>
+    ${added ? `<ul class="item-list missed-list">${added}</ul>` : ""}
+    ${list.length ? `<div class="sus-list">${list.map(([u, i]) => susCard(u, i, rv.suspects[i])).join("")}</div>` : '<p class="sub quiet-line">HIDE suspects nothing here. If you would, add it.</p>'}
+    ${res.suspects_left_out ? `<p class="sub quiet-line">${res.suspects_left_out} more left out: another wording of a condition the document names, or evidence that isn't in the document.</p>` : ""}
   </section>`;
 }
 const susForm = () => `<b>Add a condition HIDE should have suspected</b>
@@ -4456,7 +4585,7 @@ function setSus(i, v) {
   if (prev?.verdict === v) delete marks[i];  // pressing the chosen answer again unmarks it
   else marks[i] = v === "disagree" ? { verdict: "disagree", stated: !!prev?.stated, note: prev?.note || "" } : { verdict: "agree" };
   const card = $(`#result .sus[data-sus="${i}"]`), m = marks[i], now = m?.verdict || "";
-  card.className = "sus " + (now ? "v-" + now : "");
+  card.className = "sus " + (now ? "v-" + now : "") + (card.classList.contains("active") ? " active" : "");
   $$("[data-sv]", card).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sv === now)));
   const fix = $(".sus-fix", card);
   fix.hidden = now !== "disagree";
@@ -4468,22 +4597,74 @@ function setSus(i, v) {
 function summaryLine(res) {
   const val = (g, k) => { const f = res[g]?.[k]; return f && f.value != null && f.value !== "" ? String(f.value) : ""; };
   const bits = [["Age", val("patient", "age")], ["Sex", val("patient", "sex")], ["Born", val("patient", "dob")], ["MRN", val("patient", "mrn")], ["Account", val("patient", "account")],
-    ["Date of service", val("encounter", "date_of_service")], ["Admitted", val("encounter", "admission_date")], ["Discharged", val("encounter", "discharge_date")]].filter(([, v]) => v);
+    ["Date of service", val("encounter", "date_of_service")], ["Admitted", val("encounter", "admission_date")], ["Discharged", val("encounter", "discharge_date")],
+    ...(res.visit || []).filter((v) => /^(member id|insurance)$/i.test(v?.field || "") && v.value).map((v) => [cap(v.field), String(v.value)]),
+    ...(res.providers || []).filter((p) => p?.name).slice(0, 1).map((p) => ["Provider", p.name])].filter(([, v]) => v);
   const name = val("patient", "name");
   if (!name && !bits.length) return "";
   return `<div class="summary" aria-label="The patient and the visit, as HIDE read them">${name ? `<b class="who">${esc(name)}</b>` : ""}${bits.map(([l, v]) => `<span>${esc(l)} <b>${esc(v)}</b></span>`).join("")}</div>`;
 }
-/** The jump buttons: each kind with how many of its details are checked. */
+/** The check in steps: one kind of question at a time. "more" is only to read. */
+const PANES = [["cond", "Conditions"], ["sus", "Suspected"], ["det", "Details"], ["more", "Quality and more"]];
+const paneShown = new Map();  // document id -> the step shown
+/** What there is to check on each step, in the encounter shown: { cond: { all, done, bad }, ... }. */
+function paneCounts(x) {
+  const enc = encOf(x), rv = x.review, res = x.result, n = () => ({ all: 0, done: 0, bad: 0 }), out = { cond: n(), sus: n(), det: n(), more: n() };
+  const add = (to, m, bad) => { to.all++; if (m) to.done++; if (bad) to.bad++; };
+  for (const c of codesOf(res)) if (inEnc(enc, visitIds(c))) { const m = rv.codes[c.code]; add(out.cond, m, m && m.verdict !== "correct"); }
+  const stated = statedOf(res);
+  for (const i of tiesOf(res).loose) if (inEnc(enc, stated[i].visits)) add(out.cond, rv.named[i], rv.named[i]?.verdict === "wrong");
+  suspectsOf(res).forEach((c, i) => { if (inEnc(enc, c.visits)) add(out.sus, rv.suspects[i], rv.suspects[i]?.verdict === "disagree"); });
+  for (const e of entries(res)) if (inEnc(enc, e.visits)) add(out.det, rv.marks[e.key], rv.marks[e.key]?.verdict === "wrong");
+  for (const l of leftOf(res)) if (inEnc(enc, l.visits)) add(out.det, rv.leftOut[l.i], false);
+  return out;
+}
+function paneOf(x) {
+  const had = paneShown.get(x.id);
+  if (had) return had;
+  const c = paneCounts(x);
+  return c.cond.all || !c.det.all ? "cond" : "det";
+}
+function showPane(id, top = true) {
+  const x = cur();
+  if (!x) return;
+  paneShown.set(x.id, id); active = 0;
+  $$("#result .pane").forEach((p) => { p.hidden = p.dataset.pane !== id; });
+  stepBar(); tallyBar(); setActive(0, false);
+  const bar = $("#result .rv-steps");
+  if (top && bar) { const y = bar.parentElement.getBoundingClientRect().top + scrollY - 60; if (scrollY > y) scrollTo({ top: y }); }
+}
+/** Brings something on another step in front, then to the middle of the window. */
+function reveal(el) {
+  if (!el) return;
+  const pane = el.closest(".pane");
+  if (pane?.hidden) showPane(pane.dataset.pane, false);
+  el.classList.remove("f-off");
+  const i = rowsOf().indexOf(el);
+  if (i >= 0) setActive(i, false);
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+/** The steps stay under the page's own bar, however tall it is. */
+const barTop = () => { const b = $(".topbar"); if (b && getComputedStyle(b).position !== "static") document.documentElement.style.setProperty("--bar", b.offsetHeight + "px"); };
+new ResizeObserver(barTop).observe($(".topbar"));
+function stepBar() {
+  const x = cur(), nav = $("#result .rv-steps");
+  if (!x || !nav) return;
+  barTop();
+  const c = paneCounts(x), now = paneOf(x);
+  nav.innerHTML = PANES.map(([id, title]) => { const k = c[id], done = k.all && k.done === k.all;
+    return `<button type="button" role="tab" data-pane-to="${id}" aria-selected="${id === now}" class="${done ? "all-done" : ""}">${done ? "✓ " : ""}${title}${id === "more" ? "" : ` <span class="count">${num(k.done)}/${num(k.all)}</span>`}${k.bad ? ` <span class="count bad" title="Marked wrong">✕ ${k.bad}</span>` : ""}</button>`; }).join("");
+  $$("#result [data-pane-next]").forEach((b) => { b.hidden = b.dataset.paneNext !== now; });
+}
+/** The jump buttons on the details: each kind with how many of its details are checked. */
 function jumpBar() {
   const x = cur(), nav = $("#result .jump");
   if (!x || !nav) return;
   encBar();
-  const enc = encOf(x), list = entries(x.result).filter((e) => inEnc(enc, e.visits)), marks = x.review.marks, here = (all) => all.map((c, i) => [c, i]).filter(([c]) => inEnc(enc, c.visits));
-  const sus = here(suspectsOf(x.result)), sm = x.review.suspects || {}, nm = here(statedOf(x.result)), nmm = x.review.named || {};
-  const chip = (to, title, all, done, bad) => `<button type="button" data-jump="${to}" class="${bad ? "has-bad" : all && done === all ? "all-done" : ""}">${title} <span class="count">${done}/${all}</span></button>`;
-  const kc = codesOf(x.result).filter((c) => inEnc(enc, visitIds(c))), km = x.review.codes || {};
-  nav.innerHTML = ("coding" in x.result ? chip("codes", "ICD-10 codes", kc.length, kc.filter((c) => km[c.code]).length, kc.some((c) => ["wrong", "replace"].includes(km[c.code]?.verdict))) + (enc ? "" : '<button type="button" data-jump="hcc">HCC codes</button>') : "") + (Array.isArray(x.result.suspects) ? chip("suspects", "Named conditions", nm.length, nm.filter(([, i]) => nmm[i]).length, nm.some(([, i]) => nmm[i]?.verdict === "wrong"))
-    + chip("suspected", "Suspected conditions", sus.length, sus.filter(([, i]) => sm[i]).length, sus.some(([, i]) => sm[i]?.verdict === "disagree")) : "") + GROUPS.map(([g, title]) => {
+  stepBar();
+  const enc = encOf(x), list = entries(x.result).filter((e) => inEnc(enc, e.visits)), marks = x.review.marks;
+  $$("#result [data-all-right]").forEach((b) => { b.hidden = !list.some((e) => e.g === b.dataset.allRight && !marks[e.key]); });
+  nav.innerHTML = GROUPS.map(([g, title]) => {
     const items = list.filter((e) => e.g === g);
     if (!items.length) return "";
     const done = items.filter((e) => marks[e.key]).length, bad = items.some((e) => marks[e.key]?.verdict === "wrong");
@@ -4548,6 +4729,9 @@ function renderResult(samePane = false) {
     res.left_out_unquoted && !Array.isArray(res.left_out_details) ? `HIDE left out ${res.left_out_unquoted} detail${res.left_out_unquoted === 1 ? "" : "s"} because ${res.left_out_unquoted === 1 ? "its" : "their"} words weren't found in the document. This document was read by an older HIDE, which doesn't say which ones. Once your server has HIDE 1.4.1 or newer, read it again to see them.` : "",
     x.ocrCut ? `${x.ocrCut} page${x.ocrCut === 1 ? " was" : "s were"} cut short when the scan was read, so the text may be missing lines. Check against the original.` : "",
   ].filter(Boolean);
+  if (x.state !== "done") followCodes(x);
+  const stuck = failedSteps(res);
+  if (stuck) warns.unshift(stuck);
   let n = 0;
   const filled = [], empty = [], left = leftOf(res).filter((l) => inEnc(enc, l.visits)), unread = unreadOf(res).filter((u) => inEnc(enc, u.visits) && !rv.missed.some((m) => m.where && m.where === u.quote && Object.values(m.v).some((v) => v && (u.what.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(u.what.toLowerCase())))));
   for (const [g, title] of GROUPS) {
@@ -4555,7 +4739,7 @@ function renderResult(samePane = false) {
     const lost = left.filter((l) => l.g === g), seen = unread.filter((u) => u.g === g);
     if (!items.length && !missed.length && !lost.length && !seen.length) { empty.push([g, title]); continue; }
     filled.push(`<section class="grp" data-g="${g}">
-      <div class="grp-head"><h3>${esc(title)} <span class="count">${items.length}</span></h3><button class="add-link" type="button" data-add-missed="${g}">+ Add one HIDE missed</button></div>
+      <div class="grp-head"><h3>${esc(title)} <span class="count">${items.length}</span></h3><button class="add-link" type="button" data-add-missed="${g}">+ Add one HIDE missed</button>${items.length > 1 ? `<button class="btn sm" type="button" data-all-right="${g}">✓ All right</button>` : ""}</div>
       ${items.length ? (() => { const cols = usedCols(g, items); return `<div class="tbl" style="--cols: ${gridOf(g, cols)}">
         <div class="tr th"><span>#</span>${cols.map(([, label]) => `<span>${esc(label)}</span>`).join("")}<span></span></div>
         ${items.map((e) => itemCard(e, n++, rv.marks[e.key], cols)).join("")}</div>`; })() : ""}
@@ -4579,25 +4763,29 @@ function renderResult(samePane = false) {
     ${encountersOf(res).length ? '<nav class="card enc" aria-label="Encounters"></nav>' : oneEncounter(res)}
     <div class="card">
       <header class="doc-head">${summaryLine(res) || "<h2>What HIDE found</h2>"}
-        <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go."
-          : "Mark each code, condition and detail ✓ right or ✕ wrong. Click a row to see its words in the document."}</p>
+        <p class="doc-state">${x.state === "done" ? "Finished. You can still change your checks; they are saved as you go." : "Press ✓ or ✕ on each row. Click a row to see it marked in the document."}</p>
         ${enc ? `<h2 class="enc-now">${enc.id === "none" ? "Not tied to an encounter" : esc(`${encDays(enc)}: ${enc.title}`)}</h2><p class="doc-state">${enc.id === "none" ? "What HIDE didn't place in one of the encounters." : "Only what stands in this encounter. Something that also stands in another one shows there too, and is checked once."}</p>` : ""}</header>
-      ${left.length ? `<div class="warns"><div class="callout">HIDE left out ${left.length} detail${left.length === 1 ? "" : "s"}, because the words it gave for ${left.length === 1 ? "it aren't" : "them aren't"} in the document or don't say it. ${left.length === 1 ? "It's" : "They're"} in the sections below: please add or reject each one.
-        <button class="btn sm" type="button" data-lo-next style="margin-left:8px">Show the next one</button></div></div>` : ""}
       ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="callout warn">${esc(w)}</div>`).join("")}</div>` : ""}
-      ${list.length ? "" : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}<nav class="jump" aria-label="Jump to a kind of detail"></nav>
-      ${enc ? "" : glanceSection(res)}
-      ${codeSection(x, enc)}
-      ${suspectSection(x, enc)}
-      ${enc ? "" : wholeSection(res)}
-      ${filled.join("")}
-      ${empty.length ? `<div class="none-row"><span class="sub">HIDE found nothing for these. If the document has one, add it:</span>
-        ${empty.map(([g, title]) => `<button class="q-chip" type="button" data-add-missed="${g}">+ ${esc(title)}</button>`).join("")}
-        ${empty.map(([g]) => `<div class="miss-form" data-miss-form="${g}" style="flex:1 1 100%" hidden></div>`).join("")}</div>` : ""}
-      ${enc && enc.id !== "none" && encountersOf(res).indexOf(enc) < encountersOf(res).length - 1 ? '<div class="row end" style="margin-top:22px"><button class="btn soft" type="button" data-enc-step="1">Go to the next encounter</button></div>' : ""}
+      <nav class="rv-steps" role="tablist" aria-label="Steps of the check"></nav>
+      <div class="pane" data-pane="cond">${condSection(x, enc)}</div>
+      <div class="pane" data-pane="sus">${suspectSection(x, enc) || '<p class="sub quiet-line">This document was read without suspected conditions.</p>'}</div>
+      <div class="pane" data-pane="det">
+        <nav class="jump" aria-label="Jump to a kind of detail"></nav>
+        ${left.length ? `<p class="sub lo-line">HIDE left out ${left.length} detail${left.length === 1 ? "" : "s"} it couldn't prove from the document. Please add or reject ${left.length === 1 ? "it" : "each one"}.
+          <button class="btn sm" type="button" data-lo-next>Show the next one</button></p>` : ""}
+        ${list.length ? "" : '<div class="empty">HIDE found no details in this document. If it has some, add them below.</div>'}
+        ${filled.join("")}
+        ${empty.length ? `<div class="none-row"><span class="sub">HIDE found nothing for these. If the document has one, add it:</span>
+          ${empty.map(([g, title]) => `<button class="q-chip" type="button" data-add-missed="${g}">+ ${esc(title)}</button>`).join("")}
+          ${empty.map(([g]) => `<div class="miss-form" data-miss-form="${g}" style="flex:1 1 100%" hidden></div>`).join("")}</div>` : ""}</div>
+      <div class="pane" data-pane="more"><p class="sub sec-ask">To read only: nothing here needs a check.</p>
+        ${enc ? '<p class="sub quiet-line">The quality measures are about the whole document: choose it in the list of encounters.</p>' : wholeSection(res)}
+        ${edgeSection(res, enc)}
+        <details class="fold"><summary>Keyboard shortcuts</summary><p class="sub">1: right · 2: wrong · J and K: the next or previous row · Enter: finish the document.</p></details>
+        <details class="fold"><summary>Technical</summary><p class="sub">HIDE's full answer, for Triman.</p><pre class="json">${esc(JSON.stringify(res, null, 2))}</pre></details></div>
+      <div class="row end step-next">${PANES.slice(0, -1).map(([id], k) => `<button class="btn soft" type="button" data-pane-to="${PANES[k + 1][0]}" data-pane-next="${id}" hidden>Next: ${PANES[k + 1][1]}</button>`).join("")}
+        ${enc && enc.id !== "none" && encountersOf(res).indexOf(enc) < encountersOf(res).length - 1 ? '<button class="btn soft" type="button" data-enc-step="1" data-pane-next="more" hidden>Go to the next encounter</button>' : ""}</div>
       <label class="field" style="margin-top:22px">Any comment on this document? (optional)<input type="text" id="comment" aria-label="Comment on this document"></label>
-      <details class="fold"><summary>Keyboard shortcuts</summary><p class="sub">1: right · 2: wrong · J and K: the next or previous detail · Enter: finish the document.</p></details>
-      <details class="fold"><summary>Technical</summary><p class="sub">HIDE's full answer, for Triman.</p><pre class="json">${esc(JSON.stringify(res, null, 2))}</pre></details>
     </div>
     </div></div>`;
   $$("[data-nv]", box).forEach((b) => (b.onclick = () => { nvWant = b.dataset.nv; noteView(nvWant); }));
@@ -4607,7 +4795,10 @@ function renderResult(samePane = false) {
   else $("#note-view").innerHTML = noteHtml(x.text);
   if ($("#np-pdf")) $("#np-pdf").onclick = () => viewPdf(x);
   if (!pane && orig && nvWant === "orig") noteView("orig");  // the original first; a click on a detail marks its evidence there
-  setActive(Math.min(active, $$(".it", box).length - 1), false);
+  $$(".pane", box).forEach((p) => { p.hidden = p.dataset.pane !== paneOf(x); });
+  if (fresh) condShow = "all";
+  applyShow();
+  setActive(Math.min(active, rowsOf().length - 1), false);
   wireCodes();
   if (Object.values(rv.codes).some((m) => m.with)) loadCodes().then(() => $$("#result .with-list li").forEach((li) => { $(".grow", li).textContent = CODES.map.get($("b", li).textContent)?.t || ""; })).catch(() => {});
   $("#comment").value = rv.comment || "";
@@ -4646,7 +4837,17 @@ $("#result").addEventListener("click", (e) => {
   if (q) { showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0, q.dataset.n); return; }
   const er = e.target.closest("[data-enc]"), es = e.target.closest("[data-enc-step]");
   if (er) { showEnc(x, er.dataset.enc); return; }
-  if (es) { const all = encountersOf(x.result), to = all[all.indexOf(encOf(x)) + +es.dataset.encStep]; if (to) { showEnc(x, to.id); $("#result .enc").scrollIntoView({ block: "start" }); } return; }
+  if (es) { if (es.dataset.paneNext) paneShown.delete(x.id); const all = encountersOf(x.result), to = all[all.indexOf(encOf(x)) + +es.dataset.encStep]; if (to) { showEnc(x, to.id); $("#result .enc").scrollIntoView({ block: "start" }); } return; }
+  const pt = e.target.closest("[data-pane-to]"), ar = e.target.closest("[data-all-right]");
+  if (pt) { showPane(pt.dataset.paneTo); return; }
+  if (ar) {
+    let k = 0;
+    for (const d of entries(x.result)) if (d.g === ar.dataset.allRight && inEnc(encOf(x), d.visits) && !x.review.marks[d.key]) { x.review.marks[d.key] = { verdict: "correct" }; k++; }
+    changed(); keepScroll(renderResult); toast(`${k} marked right. Press an answer again to undo it.`);
+    return;
+  }
+  const row = e.target.closest(".cc[data-code], .sus, .nmd");
+  if (row && !row.classList.contains("active")) setActive(rowsOf().indexOf(row), false, !e.target.closest("button, input, textarea, select, label"));
   if (codeClick(e, x)) return;
   const card0 = e.target.closest(".it");
   if (e.target.closest("[data-reread]")) { rereadCurrent(); return; }
@@ -4654,22 +4855,6 @@ $("#result").addEventListener("click", (e) => {
   if (sv) { setSus(+sv.closest(".sus").dataset.sus, sv.dataset.sv); return; }
   const nc = e.target.closest("[data-nc]");
   if (nc) { setNamed(+nc.closest(".nmd").dataset.nmd, nc.dataset.nc); return; }
-  if (e.target.closest("[data-nm-add]")) {
-    const form = $("#named-form");
-    form.hidden = !form.hidden;
-    form.innerHTML = form.hidden ? "" : namedForm();
-    if (!form.hidden) { $("[data-nm-new]", form).focus(); form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-    return;
-  }
-  if (e.target.closest("[data-nm-cancel]")) { const f = $("#named-form"); f.hidden = true; f.innerHTML = ""; return; }
-  if (e.target.closest("[data-nm-ok]")) {
-    const condition = $('[data-nm-new="condition"]').value.trim(), where = $('[data-nm-new="where"]').value.trim();
-    if (!condition) { toast("Fill in the condition first.", "err"); $('[data-nm-new="condition"]').focus(); return; }
-    x.review.missedNamed.push({ condition, where, ...addedIn(x) });
-    changed(); keepScroll(renderResult);
-    toast("Added. Thank you: this is exactly what improves HIDE.");
-    return;
-  }
   const unnm = e.target.closest("[data-unnm]");
   if (unnm) { x.review.missedNamed.splice(+unnm.dataset.unnm, 1); changed(); keepScroll(renderResult); return; }
   if (e.target.closest("[data-sus-add]")) {
@@ -4691,9 +4876,8 @@ $("#result").addEventListener("click", (e) => {
   const unsus = e.target.closest("[data-unsus]");
   if (unsus) { x.review.missedSuspects.splice(+unsus.dataset.unsus, 1); changed(); keepScroll(renderResult); return; }
   const jump = e.target.closest("[data-jump]");
-  if (jump && /^(suspect|codes|hcc)/.test(jump.dataset.jump)) { $(`#result .grp[data-g="${jump.dataset.jump}"]`).scrollIntoView({ block: "start", behavior: "smooth" }); return; }
-  if (jump) { const first = $(`.grp[data-g="${jump.dataset.jump}"] .it`); if (first) setActive($$("#result .it").indexOf(first)); return; }
-  if (card0) { const was = card0.classList.contains("active"); setActive($$("#result .it").indexOf(card0), false, !was && !e.target.closest(".more, .verdict")); }
+  if (jump) { const first = $(`.grp[data-g="${jump.dataset.jump}"] .it`); if (first) setActive(rowsOf().indexOf(first)); return; }
+  if (card0) { const was = card0.classList.contains("active"); setActive(rowsOf().indexOf(card0), false, !was && !e.target.closest(".more, .verdict")); }
   const vb = e.target.closest(".verdict button");
   if (vb) { setMark(cardOf(vb), vb.dataset.v, e.detail === 0 && !e.isTrusted); return; }
   if (e.target.closest("[data-lo-next]")) {
@@ -4753,6 +4937,11 @@ $("#result").addEventListener("input", (e) => {
   if (!x) return;
   if (e.target.id === "comment") { x.review.comment = e.target.value; changed(); return; }
   if (e.target.matches(".fix-reason")) { const m = x.review.codes[e.target.closest(".cc").dataset.code]; if (m) { m.reason = e.target.value; changed(); } return; }
+  if (e.target.matches("[data-kw-why]")) {
+    const code = e.target.closest(".cc").dataset.code, m = x.review.codes[code];
+    if (m) { m.why = e.target.value; followCodes(x, [code]); changed(); }
+    return;
+  }
   if (e.target.matches("[data-lo-why]")) { const m = x.review.leftOut[e.target.closest(".nf").dataset.lo]; if (m) { m.why = e.target.value; changed(); } return; }
   const nr = e.target.closest(".nmd");
   if (nr) {
@@ -4789,18 +4978,20 @@ $("#result").addEventListener("input", (e) => {
 $("#result").addEventListener("keydown", (e) => {  // Enter in a "missed" form adds it
   if (e.key === "Enter" && e.target.id === "kc-reason") { e.preventDefault(); e.stopPropagation(); $("[data-kc-ok]").click(); return; }
   if (e.key === "Enter" && e.target.matches("[data-sus-new]")) { e.preventDefault(); e.stopPropagation(); $("[data-sus-ok]").click(); return; }
-  if (e.key === "Enter" && e.target.matches("[data-nm-new]")) { e.preventDefault(); e.stopPropagation(); $("[data-nm-ok]").click(); return; }
   if (e.key === "Enter" && e.target.matches(".sus-note, [data-nc-fix], [data-nc-note]")) { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === "Enter" && e.target.matches("[data-miss], [data-miss-where]")) { e.preventDefault(); e.stopPropagation(); $("[data-miss-add]", e.target.closest(".miss-form")).click(); }
 });
+/** The rows of the step shown, in order: conditions, suspects or details. */
+const rowsOf = () => $$("#result .pane:not([hidden]) :is(.cc[data-code], .nmd, .sus, .it)").filter((r) => !r.classList.contains("f-off"));
 function setActive(i, scroll = true, show = scroll) {
-  const cards = $$("#result .it");
+  const cards = rowsOf();
+  $$("#result .active").forEach((c) => c.classList.remove("active"));
   if (!cards.length) return;
   active = Math.max(0, Math.min(cards.length - 1, i));
-  cards.forEach((c, k) => c.classList.toggle("active", k === active));
+  cards[active].classList.add("active");
   if (scroll) cards[active].scrollIntoView({ block: "center", behavior: "smooth" });
-  const q = show && $("button.quote", cards[active]);
-  if (q) showInNote(q.dataset.q, true, +q.dataset.p || 0);  // its words marked beside it
+  const q = show && $("button.quote, button.quote-chip", cards[active]);
+  if (q) showInNote(q.dataset.q, true, +q.dataset.p || 0, q.dataset.n);  // its words marked beside it
 }
 document.addEventListener("keydown", (e) => {
   if ($("#tab-review").hidden || !cur() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -4809,21 +5000,30 @@ document.addEventListener("keydown", (e) => {
   if (k === "j") { setActive(active + 1); e.preventDefault(); }
   else if (k === "k") { setActive(active - 1); e.preventDefault(); }
   else if (k === "1" || k === "2") {
-    const card = $$("#result .it")[active];
-    if (card) { e.preventDefault(); setMark(cardOf(card), k === "1" ? "correct" : "wrong", true); }
+    const card = rowsOf()[active], yes = k === "1";
+    if (!card) return;
+    e.preventDefault();
+    if (card.matches(".it")) { setMark(cardOf(card), yes ? "correct" : "wrong", true); return; }
+    if (card.matches(".cc")) setCode(cur(), card.dataset.code, yes ? "correct" : "wrong");
+    else if (card.matches(".sus")) setSus(+card.dataset.sus, yes ? "agree" : "disagree");
+    else setNamed(+card.dataset.nmd, yes ? "correct" : "wrong");
+    if (yes && rowsOf()[active]?.matches(".v-correct, .v-agree")) setActive(active + 1);  // on to the next one
   }
   else if (e.key === "Enter" && !e.target.closest("button, a")) { e.preventDefault(); $("#finish").click(); }
 });
 $("#mark-rest").onclick = () => {
   const x = cur();
   if (!x) return;
-  let n = 0;
-  const enc = encOf(x);  // only what the reviewer has in front of them
-  for (const e of entries(x.result)) if (inEnc(enc, e.visits) && !x.review.marks[e.key]) { x.review.marks[e.key] = { verdict: "correct" }; n++; }
-  for (const c of codesOf(x.result)) if (inEnc(enc, visitIds(c)) && !x.review.codes[c.code]) { x.review.codes[c.code] = { verdict: "correct" }; n++; }
+  let n = 0, kept = 0;
+  const enc = encOf(x), step = paneOf(x);  // only what the reviewer has in front of them
+  if (step === "det") { for (const e of entries(x.result)) if (inEnc(enc, e.visits) && !x.review.marks[e.key]) { x.review.marks[e.key] = { verdict: "correct" }; n++; } }
+  if (step === "cond") {
+    for (const c of codesOf(x.result)) if (inEnc(enc, visitIds(c)) && !x.review.codes[c.code]) { if (c.needs_review) kept++; else { x.review.codes[c.code] = { verdict: "correct" }; n++; } }
+    followCodes(x);
+  }
   if (!n) return;
   changed(); keepScroll(renderResult);
-  toast(`${n} detail${n === 1 ? "" : "s"} and codes marked right. Press an answer again to undo it.`);
+  toast(`${n} marked right.${kept ? ` ${kept} that need${kept === 1 ? "s" : ""} a closer look ${kept === 1 ? "is" : "are"} left for you.` : ""} Press an answer again to undo it.`);
 };
 
 /** Every change to the checks is saved with the document (on the disk within half a second), and the bar kept in step. */
@@ -4837,24 +5037,27 @@ function changed() {
 function tallyBar() {
   const x = cur();
   if (!x) return;
-  const t = tally(x), left = t.items - t.checked, bad = t.wrongValue + t.extra;
-  const susLeft = t.sus - t.susChecked;
-  $("#tally").innerHTML = `<b>${t.checked} of ${t.items}</b> detail${t.items === 1 ? "" : "s"} checked${bad ? ` · <span style="color:var(--critical)">${bad} wrong</span>` : ""}${t.missed ? ` · <span style="color:var(--warning)">${t.missed} added</span>` : ""}${left && t.checked ? ` · ${left} not checked` : ""}`
-    + (t.kc || t.kcMissed ? ` · <b>${t.kcChecked} of ${t.kc}</b> code${t.kc === 1 ? "" : "s"} checked${t.kcWrong ? ` · <span style="color:var(--critical)">${t.kcWrong} wrong</span>` : ""}${x.review.missedCodes?.length ? ` · <span style="color:var(--warning)">${x.review.missedCodes.length} added</span>` : ""}` : "")
-    + (t.lo ? ` · <b>${t.loAdded + t.loRejected} of ${t.lo}</b> left out decided` : "")
-    + (t.nm || t.nmMissed ? ` · <b>${t.nmChecked} of ${t.nm}</b> named condition${t.nm === 1 ? "" : "s"} checked${t.nmWrong ? ` · <span style="color:var(--critical)">${t.nmWrong} wrong</span>` : ""}${t.nmMissed ? ` · <span style="color:var(--warning)">${t.nmMissed} added</span>` : ""}` : "")
-    + (t.sus || t.susMissed ? ` · <b>${t.susChecked} of ${t.sus}</b> suspect${t.sus === 1 ? "" : "s"} checked${t.susDisagree ? ` · <span style="color:var(--critical)">${t.susDisagree} not reasonable</span>` : ""}${t.susMissed ? ` · <span style="color:var(--warning)">${t.susMissed} added</span>` : ""}` : "");
+  const enc = encOf(x), t = tally(x), rv = x.review, loose = tiesOf(x.result).loose, nmDone = loose.filter((i) => rv.named[i]).length;
+  const all = t.items + t.kc + loose.length + t.sus + t.lo, done = t.checked + t.kcChecked + nmDone + t.susChecked + t.loAdded + t.loRejected;
+  const bad = t.wrongValue + t.extra + codesOf(x.result).filter((c) => rv.codes[c.code] && rv.codes[c.code].verdict !== "correct").length + loose.filter((i) => rv.named[i]?.verdict === "wrong").length + t.susDisagree;
+  const added = rv.missed.length + rv.missedCodes.length + rv.missedNamed.length + rv.missedSuspects.length;
+  $("#tally").innerHTML = `<b>${num(done)} of ${num(all)}</b> checked${encountersOf(x.result).length ? " in the whole document" : ""}${bad ? ` · <span style="color:var(--critical)">${num(bad)} wrong</span>` : ""}${added ? ` · <span style="color:var(--warning)">${num(added)} added</span>` : ""}`;
   $("#finish").textContent = x.state === "done" ? "Close this document" : nextReady(x) ? "Finish and go to the next document" : "Finish this document";
-  const enc = encOf(x);
-  $("#mark-rest").textContent = enc ? (enc.id === "none" ? "Mark the rest of these right" : "Mark the rest of this encounter right") : "Mark the unchecked details and codes right";
-  $("#mark-rest").hidden = enc ? !entries(x.result).some((e) => inEnc(enc, e.visits) && !x.review.marks[e.key]) && !codesOf(x.result).some((c) => inEnc(enc, visitIds(c)) && !x.review.codes?.[c.code]) : !left && t.kcChecked === t.kc;
+  const step = paneOf(x), rest = step === "det" ? entries(x.result).filter((e) => inEnc(enc, e.visits) && !rv.marks[e.key]).length : step === "cond" ? codesOf(x.result).filter((c) => inEnc(enc, visitIds(c)) && !rv.codes[c.code] && !c.needs_review).length : 0;
+  $("#mark-rest").textContent = step === "det" ? "Mark the other details right" : "Mark the other codes right";
+  $("#mark-rest").title = step === "cond" ? "All but the ones that need a closer look" : "";
+  $("#mark-rest").hidden = !rest;
   $("#discard").hidden = !hasChecks(x);
   $("#train").hidden = x.state !== "done";
   $("#actionbar").hidden = $("#tab-review").hidden;
-  $("#review-fill").style.width = (t.items + t.sus + t.nm + t.kc ? Math.min(100, (t.checked + t.susChecked + t.nmChecked + t.kcChecked) / (t.items + t.sus + t.nm + t.kc) * 100) : 100) + "%";
-  $("#finish").classList.toggle("ready", x.state !== "done" && t.items + t.sus + t.nm + t.kc > 0 && t.kcChecked === t.kc && !left && !susLeft && t.nmChecked === t.nm && t.loAdded + t.loRejected === t.lo);
+  $("#review-fill").style.width = (all ? Math.min(100, done / all * 100) : 100) + "%";
+  $("#finish").classList.toggle("ready", x.state !== "done" && all > 0 && done === all);
   jumpBar();
-  if ($("#hcc-box")) $("#hcc-box").innerHTML = hccBox(x);
+  if ($("#hcc-box")) {
+    $("#hcc-box").innerHTML = hccBox(x);
+    const codes = finalCodes(x), pt = hccPatient(x.result.coding);
+    if (HCC) $("#hcc-sum").textContent = HCC_MODELS.map(([m, name]) => `${name}: ${hccFound(codes, m, pt).filter((h) => h.counted).length}`).join(" · ");
+  }
 }
 $("#train").onclick = () => { const x = cur(); if (x) exportTraining(x); };
 $("#discard").onclick = async () => {
@@ -4870,15 +5073,17 @@ $("#finish").onclick = () => {
   if (!x) return;
   const whole = () => { if (encOf(x)) showEnc(x, "all", false); };  // what still needs an answer may be in an encounter that isn't shown
   const open = $$("#result .miss-form").find((f) => !f.hidden && $$("[data-miss], [data-miss-where]", f).some((i) => i.tagName === "INPUT" && i.value.trim()));
-  if (open) { toast("You started adding a missed detail. Press its Add button, or Cancel, before finishing.", "err"); open.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  if (open) { toast("You started adding a missed detail. Press its Add button, or Cancel, before finishing.", "err"); reveal(open); return; }
   $$("#result .fix-code").forEach((i) => { if (i.value.trim()) i.commitNow?.(); });
-  if ($("#code-form") && !$("#code-form").hidden && $("#kc-code").value.trim()) { toast("You started adding a code. Press Add this code, or empty the box, before finishing.", "err"); $("#code-form").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  if ($("#code-form") && !$("#code-form").hidden && $("#kc-code").value.trim()) { toast("You started adding a condition. Press one of its Add buttons, or Cancel, before finishing.", "err"); reveal($("#code-form")); return; }
   for (const [code, m] of Object.entries(x.review.codes || {})) {
-    const need = m.verdict === "correct" ? "" : m.verdict === "replace" && !m.with ? `Type the right code for ${code}, or choose "Wrong" instead.` : !(m.reason || "").trim() ? (m.verdict === "details" ? `Say what is wrong with the details shown for ${code}.` : `Add the reason for ${code}.`) : "";
+    const said = (m.reason || "").trim(), known = codesOf(x.result).some((c) => c.code === code);
+    const need = m.verdict === "correct" || !known ? "" : m.verdict === "replace" && !m.with ? `Type the right code for ${code}, or choose another answer.` : m.verdict === "wrong" && !m.cond && !said ? `Choose what is wrong with ${code}.`
+      : m.verdict === "wrong" && m.cond === "no" ? (!m.why && !said ? `Choose what the document says instead of ${code}.` : m.why === "other" && !said ? `Say in a few words what is wrong with ${code}.` : "") : !said ? (m.verdict === "details" ? `Say what is wrong with the words shown for ${code}.` : `Add the reason for ${code}.`) : "";
     if (!need) continue;
     toast(need, "err"); whole();
     const card = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
-    card?.scrollIntoView({ block: "center", behavior: "smooth" }); $(m.verdict === "replace" && !m.with ? ".fix-code" : ".fix-reason", card)?.focus({ preventScroll: true });
+    reveal(card); $(m.verdict === "replace" && !m.with ? ".fix-code" : m.verdict === "wrong" && !m.cond ? ".ways button" : m.cond === "no" && !m.why ? "[data-kw-why]" : ".fix-reason", card)?.focus({ preventScroll: true });
     return;
   }
   const list = entries(x.result);
@@ -4886,30 +5091,30 @@ $("#finish").onclick = () => {
     if (m.verdict !== "wrong" || m.extra || Object.keys(m.fix || {}).length || (m.note || "").trim()) continue;
     const i = list.findIndex((e) => e.key === key);
     toast(`Detail ${i + 1} is marked wrong. Type the right value, tick "shouldn't be listed", or say what is wrong.`, "err");
-    whole(); setActive(i); $$("#result .it")[i]?.querySelector("[data-fix]")?.focus();
+    whole();
+    const at = $$("#result .it")[i];
+    reveal(at); at?.querySelector("[data-fix]")?.focus({ preventScroll: true });
     return;
   }
-  if ($("#named-form") && !$("#named-form").hidden && $$("[data-nm-new]").some((i) => i.value.trim())) {
-    toast("You started adding a named condition. Press its Add button, or Cancel, before finishing.", "err"); $("#named-form").scrollIntoView({ block: "center", behavior: "smooth" }); return;
-  }
   for (const [i, m] of Object.entries(x.review.named || {})) {
-    const need = m.verdict !== "wrong" ? "" : !m.why ? "Choose what is wrong with it." : m.why === "name" && !m.fix ? "Type the right condition." : m.why === "other" && !m.fix && !(m.note || "").trim() ? "Say what is wrong in the note." : "";
+    const need = m.verdict !== "wrong" || m.via ? "" : !m.why ? "Choose what is wrong with it." : m.why === "name" && !m.fix ? "Type the right condition." : m.why === "other" && !m.fix && !(m.note || "").trim() ? "Say what is wrong in the note." : "";
     if (!need) continue;
     whole();
     const row = $(`#result .nmd[data-nmd="${i}"]`);
+    if (!row) continue;  // checked by hand before, and now part of its code's row
     toast(`“${cap(statedOf(x.result)[i]?.condition || "A condition")}” is marked wrong. ${need}`, "err");
-    row?.scrollIntoView({ block: "center", behavior: "smooth" }); $(!m.why ? "[data-nc-why]" : m.why === "name" ? "[data-nc-fix]" : "[data-nc-note]", row)?.focus();
+    reveal(row); $(!m.why ? "[data-nc-why]" : m.why === "name" ? "[data-nc-fix]" : "[data-nc-note]", row)?.focus();
     return;
   }
   if ($("#sus-form") && !$("#sus-form").hidden && $$("[data-sus-new]").some((i) => i.value.trim())) {
-    toast("You started adding a suspected condition. Press its Add button, or Cancel, before finishing.", "err"); $("#sus-form").scrollIntoView({ block: "center", behavior: "smooth" }); return;
+    toast("You started adding a suspected condition. Press its Add button, or Cancel, before finishing.", "err"); reveal($("#sus-form")); return;
   }
   for (const [i, m] of Object.entries(x.review.suspects || {})) {
     if (m.verdict !== "disagree" || m.stated || (m.note || "").trim()) continue;
     toast(`Suspect ${+i + 1} is marked not reasonable. Tick "already states this", or say why in a few words.`, "err");
     whole();
     const card = $(`#result .sus[data-sus="${i}"]`);
-    card?.scrollIntoView({ block: "center", behavior: "smooth" }); $(".sus-note", card)?.focus();
+    reveal(card); $(".sus-note", card)?.focus({ preventScroll: true });
     return;
   }
   const was = x.state;
