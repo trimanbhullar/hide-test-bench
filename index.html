@@ -536,6 +536,15 @@
   .orig-page { position: relative; width: calc(var(--oz, 1) * 100%); margin: 0 0 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; overflow: hidden; }
   .orig-page img { display: block; width: 100%; height: auto; }
   .orig-hl { position: absolute; background: #ffd400; mix-blend-mode: multiply; border-radius: 2px; box-shadow: 0 0 0 3px #ffd400; outline: 2px solid #d9480f; outline-offset: 4px; pointer-events: none; }
+  .orig-hl.also { background: rgba(255, 212, 0, .5); box-shadow: 0 0 0 2px rgba(255, 212, 0, .5); outline: none; }
+  .orig-hl.block.also { background: rgba(255, 212, 0, .16); box-shadow: none; }
+  .note-view mark.also { background: color-mix(in srgb, var(--warning) 16%, transparent); }
+  .np-places b { align-self: center; padding: 0 6px; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .cc-places { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 9px; grid-column: 1 / -1; }
+  .cc-places-h { font-size: 13.5px; color: var(--text-2); margin-right: 3px; }
+  .cc-places button { border: 1px solid var(--border-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 13px; padding: 4px 11px; cursor: pointer; }
+  .cc-places button:hover { border-color: var(--accent); color: var(--text); } .cc-places button[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); color: var(--text); }
+  .cc-places button.more { border-color: transparent; color: var(--accent); }
   .orig-hl.block { background: rgba(255, 212, 0, .28); box-shadow: none; outline-offset: 2px; }
   .orig-say { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); background: #ffe680; color: #1a1a1a; font-size: 13px; padding: 4px 8px; border-radius: 6px; }
   .pg-break { display: block; border-top: 1px dashed var(--border-strong); margin: 12px 0 4px; padding-top: 4px; font: 600 11px var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
@@ -1151,7 +1160,7 @@
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-const APP = { version: "2.0.9", build: "e7a2488a777d" };
+const APP = { version: "2.0.9", build: "5df71df04712" };
 const MODEL = "hide-extractor", WHOLE = "hide";  // WHOLE: the full service, in newer versions of HIDE
 const OFFLINE = "HIDE is offline right now. Please contact Triman to have it started, then try again.";
 const UNREACHABLE = "The HIDE server isn't responding, so it's probably switched off. Please ask Triman to start it, then try again.";
@@ -3004,9 +3013,12 @@ function spread(g, v) {
   const more = GROUP[g][3].filter(([c]) => !map.includes(c) && v[c]).map(([c, label]) => `${label}: ${v[c]}`).join("; ");
   return [...six, more];
 }
+/** Who made a document's checks: the name on them; for checks made before names were kept, this bench's own. */
+const checkedBy = (x) => x.review?.by || settings.name || "";
 /** The results as a database: one row per document and one per detail, HIDE's beside what the reviewer decided. */
 async function exportXlsx() {
   if (!docs.some((x) => x.result)) { toast("No results yet.", "err"); return; }
+  if (!settings.name && docs.some((x) => x.review && !x.review.by && Object.keys({ ...x.review.codes, ...x.review.marks, ...x.review.named, ...x.review.suspects }).length)) toast("Your name isn't in the file: enter it in Settings, then download again.", "err");
   const status = (x) => x.state === "done" ? "Reviewed" : x.state === "found" ? "Ready to review" : isProblem(x) ? "Problem" : x.state === "toolong" ? "Too long: not read" : "In progress";
   const val = (x, g, k) => { const f = x.result?.[g]?.[k]; return f && f.value != null ? String(f.value) : ""; };
   const docRows = docs.map((x) => {
@@ -3014,7 +3026,7 @@ async function exportXlsx() {
     return [docName(x), ...Object.keys(PT_FIELD).map((k) => val(x, "patient", k)), ...Object.keys(DATE_FIELD).map((k) => val(x, "encounter", k)),
       status(x) + (isProblem(x) && x.msg ? `: ${x.msg}` : ""), t ? t.items : "", t ? t.checked : "", t ? t.right : "", t ? t.wrongValue : "", t ? t.extra : "", t ? t.missed : "",
       !x.result ? "" : x.result.complete === false ? "Part couldn't be read" : "Read to the end", x.result?.left_out_unquoted || "",
-      x.state === "done" ? rv?.by || "" : "", x.state === "done" && rv?.at ? new Date(rv.at).toISOString().slice(0, 10) : "", rv?.comment || ""];
+      x.state === "done" || t?.checked || t?.kcChecked ? checkedBy(x) : "", x.state === "done" && rv?.at ? new Date(rv.at).toISOString().slice(0, 10) : "", rv?.comment || ""];
   });
   const rows = [];
   for (const x of docs) {
@@ -3023,9 +3035,9 @@ async function exportXlsx() {
     for (const e of entries(x.result)) {
       const m = rv?.marks?.[e.key];
       const check = m ? (m.verdict === "correct" ? "Right" : m.extra ? "Shouldn't be listed" : "Wrong value") : done ? "Not checked" : "Not reviewed yet";
-      rows.push([name, patient, GROUP[e.g][1], ...spread(e.g, e.v), "HIDE", check, m && m.verdict !== "correct" && !m.extra ? fixWords(e, m) : "", (m && m.verdict !== "correct" && m.note) || ""]);
+      rows.push([name, patient, GROUP[e.g][1], ...spread(e.g, e.v), "HIDE", check, m && m.verdict !== "correct" && !m.extra ? fixWords(e, m) : "", (m && m.verdict !== "correct" && m.note) || "", m ? checkedBy(x) : ""]);
     }
-    for (const m of rv?.missed || []) rows.push([name, patient, GROUP[m.g][1], ...spread(m.g, m.v), "Reviewer", "Added (missed by HIDE)", "", m.where || ""]);
+    for (const m of rv?.missed || []) rows.push([name, patient, GROUP[m.g][1], ...spread(m.g, m.v), "Reviewer", "Added (missed by HIDE)", "", m.where || "", checkedBy(x)]);
   }
   const susRows = [];
   for (const x of docs) {
@@ -3033,8 +3045,8 @@ async function exportXlsx() {
     const name = docName(x), patient = val(x, "patient", "name"), done = x.state === "done";
     suspectsOf(x.result).forEach((u, k) => { const m = x.review?.suspects?.[k];
       susRows.push([name, patient, u.condition, u.strength === "strong" ? "Strong" : "Moderate", u.why, u.evidence.map((e) => `${KIND_WORD[e.kind] || "Other"}: ${e.quote}`).join("\n"), "HIDE",
-        m ? SUS_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.note || ""]); });
-    for (const m of x.review?.missedSuspects || []) susRows.push([name, patient, m.condition, "", "", m.why || "", "Reviewer", "Added (missed by HIDE)", ""]);
+        m ? SUS_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.note || "", m ? checkedBy(x) : ""]); });
+    for (const m of x.review?.missedSuspects || []) susRows.push([name, patient, m.condition, "", "", m.why || "", "Reviewer", "Added (missed by HIDE)", "", checkedBy(x)]);
   }
   const namedRows = [], unreadRows = [], leftRows = [];
   await loadHcc();
@@ -3045,8 +3057,8 @@ async function exportXlsx() {
     const nhcc = (code, model) => (HCC && x.result.coding ? hccFound(nall, model, npt).filter((h) => h.codes.some((k) => k.code === code)).map((h) => `HCC ${h.hcc} ${h.label}${h.counted ? "" : " (not counted)"}`) : []);
     statedOf(x.result).forEach((c, k) => { const m = x.review?.named?.[k], { coded, uncoded } = x.result.coding ? namedCodes(x.result, c) : { coded: [], uncoded: null };
       const codes = coded.length ? coded.map((q) => `${q.code} ${q.description || ""}`.trim()).join("\n") : uncoded?.why_not_coded ? `Not coded: ${uncoded.why_not_coded}` : "";
-      namedRows.push([name, patient, c.condition, c.quote, codes, coded.flatMap((q) => nhcc(q.code, "v28")).join("\n"), coded.flatMap((q) => nhcc(q.code, "v24")).join("\n"), "HIDE", m ? NAMED_CHECK(m) : done ? "Not checked" : "Not reviewed yet", namedWhy(m), m?.verdict === "wrong" ? m.fix || "" : "", m?.note || ""]); });
-    for (const m of x.review?.missedNamed || []) namedRows.push([name, patient, m.condition, m.where || "", "", "", "", "Reviewer", "Added (missed by HIDE)", "", "", ""]);
+      namedRows.push([name, patient, c.condition, c.quote, codes, coded.flatMap((q) => nhcc(q.code, "v28")).join("\n"), coded.flatMap((q) => nhcc(q.code, "v24")).join("\n"), "HIDE", m ? NAMED_CHECK(m) : done ? "Not checked" : "Not reviewed yet", namedWhy(m), m?.verdict === "wrong" ? m.fix || "" : "", m?.note || "", (m?.verdict === "wrong" && m.expected) || "", m ? checkedBy(x) : ""]); });
+    for (const m of x.review?.missedNamed || []) namedRows.push([name, patient, m.condition, m.where || "", "", "", "", "Reviewer", "Added (missed by HIDE)", "", "", "", "", checkedBy(x)]);
     for (const l of leftOf(x.result)) { const m = x.review?.leftOut?.[l.i]; leftRows.push([name, patient, GROUP[l.g][1], inWords(l.g, l.v), l.quote, LEFT_CHECK(m), m?.verdict === "rejected" ? LEFT_WHY[m.why] || "" : ""]); }
     for (const u of unreadOf(x.result)) unreadRows.push([name, patient, GROUP[u.g][1], u.what, u.quote]);
   }
@@ -3058,9 +3070,9 @@ async function exportXlsx() {
     const by = HCC ? HCC_MODELS.map(([m, v]) => [m, v, hccFound(final, m, pt)]) : [];
     const of = (code, k) => (by[k]?.[2] || []).filter((h) => h.codes.some((c) => c.code === code)).map((h) => `HCC ${h.hcc}${h.counted ? "" : " (not counted)"}`).join(", ");
     for (const c of codesOf(x.result)) { const m = x.review?.codes?.[c.code];
-      codeRows.push([name, patient, c.code, c.description, c.condition || "", cap(c.severity || ""), [c.evidence || []].flat().join("\n"), of(c.code, 0), of(c.code, 1), "HIDE", m ? CODE_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.verdict === "replace" ? m.with || "" : "", codeWhy(m)]); }
+      codeRows.push([name, patient, c.code, c.description, c.condition || "", cap(c.severity || ""), [c.evidence || []].flat().join("\n"), of(c.code, 0), of(c.code, 1), "HIDE", m ? CODE_CHECK(m) : done ? "Not checked" : "Not reviewed yet", m?.verdict === "replace" ? m.with || "" : "", codeWhy(m), expectedOf(m), m ? checkedBy(x) : ""]); }
     const extra = [...Object.entries(x.review?.codes || {}).filter(([, m]) => m.verdict === "replace").flatMap(([was, m]) => withList(m).map((code) => ({ code, title: "", reason: `In place of ${was}` }))), ...(x.review?.missedCodes || [])];
-    for (const m of extra) codeRows.push([name, patient, m.code, m.title || CODES?.map.get(m.code)?.t || "", "", "", "", of(m.code, 0), of(m.code, 1), "Reviewer", "Added (missed by HIDE)", "", m.reason || ""]);
+    for (const m of extra) codeRows.push([name, patient, m.code, m.title || CODES?.map.get(m.code)?.t || "", "", "", "", of(m.code, 0), of(m.code, 1), "Reviewer", "Added (missed by HIDE)", "", m.reason || "", "", checkedBy(x)]);
     for (const [m, v, list] of by) for (const h of list) hccRows.push([name, patient, v, `HCC ${h.hcc}`, h.label, h.codes.map((c) => c.code).join(", "), h.counted ? "Yes" : "No", hccWhy(m, h)]);
   }
   const s = totals(finished());
@@ -3109,23 +3121,23 @@ async function exportXlsx() {
       cols: [{ ...D, rep: false }, { h: "Pages", w: 9, kind: "num" }, { h: "Why", w: 60, kind: "long", keep: true }] }] : []),
     ...(codeRows.length ? [{ name: "ICD-10 codes", rows: codeRows, group: (r) => r[0], mark: markBy(10),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Code", w: 11, keep: true }, { h: "Description", w: 44, kind: "long", keep: true }, { h: "Condition", w: 30 }, { h: "How serious", w: 13 }, { h: "The document's words", w: 50, kind: "long" },
-        { h: "HCC V28", w: 16, keep: true }, { h: "HCC V24", w: 16, keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 24, keep: true }, { h: "Right code", w: 16 }, { h: "Reviewer's reason", w: 40, kind: "long" }] },
+        { h: "HCC V28", w: 16, keep: true }, { h: "HCC V24", w: 16, keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 24, keep: true }, { h: "Right code", w: 16 }, { h: "Reviewer's reason", w: 40, kind: "long" }, { h: "Expected HIDE outcome", w: 40, kind: "long" }, { h: "Checked by", w: 16 }] },
     { name: "HCC codes", rows: hccRows, group: (r) => r[0], mark: markBy(6),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Version", w: 10, keep: true }, { h: "HCC", w: 10, keep: true }, { h: "Category", w: 44, kind: "long", keep: true }, { h: "From the codes", w: 24, keep: true }, { h: "Counted", w: 10, keep: true }, { h: "Why not counted", w: 50, kind: "long" }] }] : []),
     { name: "Medical details", rows, group: (r) => r[0], mark: markBy(11),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "Item", w: 30, keep: true }, { h: "Value", w: 22, keep: true }, { h: "Unit", w: 10 }, { h: "Flag or status", w: 14 }, { h: "Normal range", w: 16 }, { h: "Date", w: 13 },
-        { h: "More", w: 44, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true }, { h: "Corrected", w: 40, kind: "long" }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+        { h: "More", w: 44, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true }, { h: "Corrected", w: 40, kind: "long" }, { h: "Reviewer's note", w: 40, kind: "long" }, { h: "Checked by", w: 16 }] },
     { name: "Named conditions", rows: namedRows, group: (r) => r[0], mark: markBy(8),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Condition", w: 34, keep: true }, { h: "The document's words", w: 50, kind: "long", keep: true },
         { h: "ICD-10 codes", w: 40, kind: "long" }, { h: "HCC V28", w: 34, kind: "long" }, { h: "HCC V24", w: 34, kind: "long" }, { h: "From", w: 10, keep: true }, { h: "Check", w: 22, keep: true },
-        { h: "What is wrong", w: 34, kind: "long" }, { h: "Corrected", w: 30 }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+        { h: "What is wrong", w: 34, kind: "long" }, { h: "Corrected", w: 30 }, { h: "Reviewer's note", w: 40, kind: "long" }, { h: "Expected HIDE outcome", w: 40, kind: "long" }, { h: "Checked by", w: 16 }] },
     { name: "Left out by HIDE", rows: leftRows, group: (r) => r[0], mark: markBy(5),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "What HIDE's model gave", w: 44, kind: "long", keep: true }, { h: "The words it gave for it", w: 50, kind: "long", keep: true }, { h: "Decision", w: 22, keep: true }, { h: "Why rejected", w: 30 }] },
     { name: "Found, not read", rows: unreadRows, group: (r) => r[0],
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Kind", w: 18, keep: true }, { h: "What", w: 34, keep: true }, { h: "The document's words", w: 60, kind: "long", keep: true }] },
     { name: "Suspected conditions", rows: susRows, group: (r) => r[0], mark: markBy(7),
       cols: [D, { h: "Patient", w: 22, rep: true }, { h: "Suspected condition", w: 30, keep: true }, { h: "Evidence strength", w: 11, keep: true }, { h: "Why", w: 50, kind: "long", keep: true },
-        { h: "The document's words", w: 60, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 26, keep: true }, { h: "Reviewer's note", w: 40, kind: "long" }] },
+        { h: "The document's words", w: 60, kind: "long", keep: true }, { h: "From", w: 10, keep: true }, { h: "Check", w: 26, keep: true }, { h: "Reviewer's note", w: 40, kind: "long" }, { h: "Checked by", w: 16 }] },
     { name: "By kind of detail", rows: kindRows, group: (r, i) => i,
       cols: [{ h: "Kind", w: 30, keep: true }, { h: "Details found", w: 10, kind: "num", keep: true }, { h: "Checked", w: 10, kind: "num", keep: true }, { h: "Right", w: 8, kind: "num", keep: true }, { h: "Wrong value", w: 9, kind: "num", keep: true },
         { h: "Shouldn't be listed", w: 11, kind: "num", keep: true }, { h: "Added by the reviewer", w: 11, kind: "num", keep: true }, { h: "Accuracy", w: 10, keep: true }, { h: "Completeness", w: 13, keep: true }] },
@@ -3156,12 +3168,12 @@ function reportData(list) {
       details: entries(x.result).map((e) => { const m = x.review?.marks?.[e.key]; return { key: e.key, kind: e.g, ...e.v, quote: e.quote,
         check: !m ? "not checked" : m.verdict === "correct" ? "right" : m.extra ? "should not be listed" : "wrong value", corrected: m && m.verdict !== "correct" && !m.extra ? m.fix || {} : undefined, note: m?.note || undefined }; }),
       missed: (x.review?.missed || []).map((m) => ({ kind: m.g, ...m.v, where: m.where || "" })),
-      codes: codesOf(x.result).map((c) => { const m = x.review?.codes?.[c.code]; return { code: c.code, description: c.description, condition: c.condition, severity: c.severity || undefined, check: CODE_CHECK(m).toLowerCase(), replace_with: m?.with || undefined, reason: codeWhy(m) || undefined }; }),
+      codes: codesOf(x.result).map((c) => { const m = x.review?.codes?.[c.code]; return { code: c.code, description: c.description, condition: c.condition, severity: c.severity || undefined, check: CODE_CHECK(m).toLowerCase(), replace_with: m?.with || undefined, reason: codeWhy(m) || undefined, expected: expectedOf(m) || undefined }; }),
       codes_missed: x.review?.missedCodes || [],
       suspects_complete: x.result.suspects_complete !== false, suspects_left_out: x.result.suspects_left_out || 0,
       suspects: suspectsOf(x.result).map((u, k) => { const m = x.review?.suspects?.[k]; return { ...u, check: SUS_CHECK(m).toLowerCase(), note: m?.note || undefined }; }),
       suspects_missed: (x.review?.missedSuspects || []).map((m) => ({ condition: m.condition, why: m.why || "" })),
-      stated_conditions: statedOf(x.result).map((c, k) => { const m = x.review?.named?.[k]; return { ...c, check: NAMED_CHECK(m).toLowerCase(), wrong_because: namedWhy(m) || undefined, corrected: (m?.verdict === "wrong" && m.fix) || undefined, note: m?.note || undefined }; }),
+      stated_conditions: statedOf(x.result).map((c, k) => { const m = x.review?.named?.[k]; return { ...c, check: NAMED_CHECK(m).toLowerCase(), wrong_because: namedWhy(m) || undefined, corrected: (m?.verdict === "wrong" && m.fix) || undefined, note: m?.note || undefined, expected: expectedOf(m) || undefined }; }),
       stated_missed: (x.review?.missedNamed || []).map((m) => ({ condition: m.condition, where: m.where || "" })),
       left_out: leftOf(x.result).map((l) => { const m = x.review?.leftOut?.[l.i]; return { kind: l.g, ...l.v, quote: l.quote, left_out_because: l.why || undefined, decision: LEFT_CHECK(m).toLowerCase(), rejected_because: m?.verdict === "rejected" ? LEFT_WHY[m.why] : undefined }; }),
       unread: unreadOf(x.result).map((u) => ({ kind: u.g, what: u.what, quote: u.quote })),
@@ -3226,8 +3238,8 @@ function reportMarkdown(list) {
   });
   out.push("", `## ICD-10 codes the tester changed (${kcBad.length})`, "");
   if (kcBad.length) {
-    out.push(`| Document | Code | Condition | Check | Right code | Tester's reason |`, `|---|---|---|---|---|---|`);
-    kcBad.forEach(({ n, c, m }) => out.push(`| ${n} | ${c.code} | ${mdCell(c.condition)} | ${CODE_CHECK(m)} | ${mdCell(m.verdict === "replace" ? m.with : "")} | ${mdCell(codeWhy(m))} |`));
+    out.push(`| Document | Code | Condition | Check | Right code | Tester's reason | Expected HIDE outcome |`, `|---|---|---|---|---|---|---|`);
+    kcBad.forEach(({ n, c, m }) => out.push(`| ${n} | ${c.code} | ${mdCell(c.condition)} | ${CODE_CHECK(m)} | ${mdCell(m.verdict === "replace" ? m.with : "")} | ${mdCell(codeWhy(m))} | ${mdCell(expectedOf(m))} |`));
   } else out.push("None.");
   out.push("", `## ICD-10 codes HIDE missed (${kcAdded.length})`, "");
   if (kcAdded.length) {
@@ -3769,19 +3781,116 @@ function findOn(text, quote, page, loose = false) {
   if (r?.found.length) return { ...r, found: r.found.map((f) => ({ start: f.start + at[0], end: f.end + at[0] })) };
   return findQuote(text, quote, loose);
 }
+/** Names of one condition that documents use for each other. Letters that also mean something else in a record (PE: physical
+    exam, RA: room air, MI: Michigan, MS) are left out: a wrong place is worse than one place less. */
+const SAME_NAMES = ["hypertension|htn|high blood pressure", "cerebrovascular accident|cva|stroke|cerebral infarction|cerebral vascular accident", "transient ischemic attack|tia",
+  "type 2 diabetes mellitus|type 2 diabetes|type ii diabetes mellitus|type ii diabetes|diabetes mellitus type 2|diabetes mellitus type ii|diabetes type 2|t2dm|dm2|dmii|dm type 2|niddm", "type 1 diabetes mellitus|type 1 diabetes|diabetes mellitus type 1|t1dm|dm1", "diabetes mellitus|diabetes|dm",
+  "chronic kidney disease|ckd", "end stage renal disease|end-stage renal disease|esrd", "acute kidney injury|aki", "chronic obstructive pulmonary disease|copd", "congestive heart failure|heart failure|chf",
+  "coronary artery disease|cad", "atrial fibrillation|afib|a-fib|a fib", "peripheral arterial disease|peripheral artery disease|pad", "peripheral vascular disease|pvd", "deep vein thrombosis|deep venous thrombosis|dvt", "myocardial infarction|heart attack|nstemi|stemi",
+  "hyperlipidemia|hld|dyslipidemia", "gastroesophageal reflux disease|gastro-esophageal reflux disease|gastroesophageal reflux|gerd|acid reflux", "obstructive sleep apnea|osa", "benign prostatic hyperplasia|benign prostatic hypertrophy|bph", "urinary tract infection|uti",
+  "osteoarthritis|oa|degenerative joint disease|djd", "major depressive disorder|mdd", "generalized anxiety disorder|gad", "post-traumatic stress disorder|posttraumatic stress disorder|ptsd", "attention deficit hyperactivity disorder|adhd", "irritable bowel syndrome|ibs", "degenerative disc disease|ddd",
+  "nonalcoholic steatohepatitis|nash", "nonalcoholic fatty liver disease|nafld", "rheumatoid arthritis", "multiple sclerosis", "pulmonary embolism|pulmonary embolus", "abdominal aortic aneurysm|aaa", "squamous cell carcinoma|scc", "basal cell carcinoma|bcc", "shortness of breath|dyspnea|sob"].map((s) => s.split("|"));
+// the parts of a record, as their headings say it. "family": what stands there is a relative's
+const PARTS = [["Family history", "family (?:medical )?(?:history|hx)|fhx|fh"], ["Assessment and plan", "assessments?(?: ?(?:and|&|/|\\+) ?plans?)?|a ?(?:/|&) ?p|medical decision making|mdm"], ["Impression", "(?:clinical |current(?: clinical)? |diagnostic |final )?impressions?(?: ?(?:and|&|/) ?plans?)?"],
+  ["Plan", "plan(?: of (?:care|treatment))?|treatment plan|recommendations?"], ["Diagnoses", "(?:visit|encounter|discharge|admitting|admission|primary|secondary|principal|final|active|current|working|billing)? ?(?:diagnos[ie]s|dx)(?: codes?)?"],
+  ["Problem list", "(?:active |current |chronic |patient )?problems?(?: list)?|active conditions|chronic conditions"], ["Past history", "(?:past |prior )?(?:medical|surgical|health) (?:history|hx)|past history|pmhx?|psh|(?:medical|surgical) conditions|resolved problems"],
+  ["History of present illness", "history of (?:the )?present(?:ing)? illness|hpi|interval history|subjective|history"], ["Reason for visit", "chief complaints?|cc|reason for (?:visit|consult(?:ation)?|referral|admission|exam)|indications?(?: for (?:study|exam|procedure))?|clinical (?:history|indication|information)"],
+  ["Hospital course", "(?:hospital|ed|emergency department) course|discharge summary"], ["Medicines", "(?:current |home |active |discharge |outpatient )?(?:medications?|meds|prescriptions?)(?: list)?"], ["Review of systems", "review of systems|ros"], ["Exam", "(?:physical )?exam(?:ination)?|objective|pe|vital signs|vitals"],
+  ["Results", "results?|labs?|laboratory(?: (?:data|results))?|imaging|findings|radiology|diagnostic (?:studies|data)"], ["Social history", "social (?:history|hx)"], ["Allergies", "allerg(?:y|ies)"], ["Instructions", "(?:patient |discharge )?(?:instructions|education)"], ["Orders", "orders?|referrals?|procedures?"]];
+const PART_RX = new RegExp(`^[ \\t#*•●○\\-–|\\d.)]*(?:${PARTS.map(([, rx], i) => `(?<p${i}>${rx})`).join("|")})[ \\t*]*(?::|$|[-–|(])`, "gimu");
+const OTHER_HEAD = /^[ \t#*]*(\p{L}[^\n:]{2,48}):[ \t*]*$/gmu;
+const DENY = /\b(?:no|not|denie[sd]|deny|denying|denial|without|w\/o|negative|neg|never|absence|absent|ruled? out|r\/o|free of|unlikely|risk (?:of|for|factors?)|screen(?:ing|ed)?|prevent(?:ion|s|ing)?|if you|(?:signs|symptoms) of|avoid)\b/iu;
+const KIN = /\b(?:family|mother|father|mom|dad|brother|sister|sibling|son|daughter|parent|grand\w+|aunt|uncle|cousin|maternal|paternal|relatives?)\b/iu;
+const DENY_AFTER = /^[\s:|\-–(=]{0,4}(?:no\b|none\b|n\/a\b|denie[sd]\b|negative\b|neg\b|absent\b|never\b|(?:is |was |has been |were )?(?:ruled out|excluded|unlikely|denied|not (?:present|seen|found|noted|identified|suspected|likely|evident))|screen(?:ing)?\b|risk\b|prevention\b|education\b)/iu;
+const KIN_AFTER = /^[^\n.;]{0,30}?(?:\bin (?:his|her|their|the)? ?|[(:|,\-–]\s*|\s{2,})(?:mother|father|mom|dad|brother|sister|son|daughter|grand\w+|aunt|uncle|maternal|paternal)\b/iu;
+const OTHER_KIND = { hypertension: /\b(?:pulmonary|portal|ocular|intracranial|gestational|pre)[\s-]*(?:arterial )?$/iu, diabetes: /\b(?:gestational|pre|steroid[- ]induced)[\s-]*$/iu, dm: /\b(?:mucinex|robitussin|delsym|tussin)[\s-]*$/iu, stroke: /\b(?:heat|sun|mini)[\s-]*$/iu, "heart failure": null };
+/** The names a condition can stand under: its own, without what the code's title adds, and what documents call it. */
+function namesOf(list) {
+  const out = new Set(), clean = (s) => s.toLowerCase().replace(/[\s,;:.]+$/g, "").replace(/\s+/g, " ").trim();
+  for (const raw of list) {
+    let s = clean(String(raw || "").normalize("NFKC"));
+    const inside = [...s.matchAll(/\(([^)]*)\)/g)].map((m) => clean(m[1]));
+    s = clean(s.replace(/\([^)]*\)/g, " ").replace(/^(?:(?:personal |past |prior )?(?:history|hx) of|h\/o|s\/p|status post)\s+/, "").replace(/(?:,?\s*\b(?:unspecified|not otherwise specified|nos)\b)+/g, "").replace(/^(?:essential|primary|other|unspecified)\s+(?=\p{L})/u, "").replace(/\bwithout (?:complications?|esophagitis)$/, ""));
+    for (const t of [s, ...inside.filter((t) => SAME_NAMES.some((g) => g.includes(t)))]) {
+      if (t.replace(/[^\p{L}]/gu, "").length < 3 && !SAME_NAMES.some((g) => g.includes(t))) continue;
+      out.add(t);
+      const g = SAME_NAMES.find((g) => g.includes(t));
+      if (g) g.forEach((o) => out.add(o));
+      else for (const g2 of SAME_NAMES) for (const w of g2) if (w.length > 2 && t.length > w.length && new RegExp(`(?:^|\\s)${reLit(w)}$`).test(t)) g2.forEach((o) => out.add(t.slice(0, -w.length) + o));  // "chronic atrial fibrillation": "chronic afib"
+    }
+  }
+  return [...out].filter(Boolean);
+}
+const partsKept = new Map();
+/** The headings of a text with their places: [{ at, name, family }]. */
+function headingsOf(text) {
+  if (partsKept.has(text)) return partsKept.get(text);
+  const out = [];
+  for (const m of text.matchAll(PART_RX)) { const i = PARTS.findIndex((_, k) => m.groups[`p${k}`] !== undefined); out.push({ at: m.index, name: PARTS[i][0], family: i === 0 }); }
+  const known = new Set(out.map((h) => h.at));
+  for (const m of text.matchAll(OTHER_HEAD)) if (!known.has(m.index)) out.push({ at: m.index, name: "", family: false });
+  out.sort((a, b) => a.at - b.at);
+  if (partsKept.size > 3) partsKept.delete(partsKept.keys().next().value);
+  partsKept.set(text, out);
+  return out;
+}
+function headingAt(text, at) {
+  const H = headingsOf(text);
+  let a = 0, b = H.length;
+  while (a < b) { const m = (a + b) >> 1; if (H[m].at <= at) a = m + 1; else b = m; }
+  return a && at - H[a - 1].at < 6000 ? H[a - 1] : null;
+}
+/** Is this the patient having it, as far as the words around it say? Not when they deny it, ask for it or name a relative. */
+function saysPatient(text, start, end, name) {
+  const line = text.lastIndexOf("\n", start - 1) + 1, before = text.slice(Math.max(line, start - 160), start), after = text.slice(end, end + 60);
+  // the words of its own sentence: "Denies chest pain. Hypertension stable", "no fever but hypertension"
+  const own = before.split(/[.;!?•●](?=\s)|\b(?:but|however|although|except|presents? with)\b/iu).at(-1);
+  if (DENY.test(own) || KIN.test(own) || DENY_AFTER.test(after) || KIN_AFTER.test(after)) return false;
+  if (OTHER_KIND[name]?.test(before) || name === "diabetes" && /^\s+insipidus/iu.test(after)) return false;
+  const last = text.slice(text.lastIndexOf("\n", line - 2) + 1, Math.max(0, line - 1));  // "Patient denies:" on the line above, or a sentence that runs on
+  if (/\b(?:denies|denied|negative for|no history of|rule out|without|no evidence of|family history of)[:\s,]*$/iu.test(last) && !before.replace(/[^\p{L}]/gu, "")) return false;
+  return !headingAt(text, start)?.family;
+}
+/** Every place where the document says the patient has a condition: [{ spans, page, part, own, quote }] in the document's order.
+    `quotes`: HIDE's own, always among them. `names`, `code`: what else to look for. One place is one part of one page. */
+function placesOf(text, names, code, quotes) {
+  const own = [];
+  quotes.forEach((q) => { const r = findOn(text, q, 0, true); if (r.found.length && !own.some((o) => o.spans[0].start === r.found[0].start)) own.push({ spans: r.found, own: true, quote: q, missing: r.missing, nearest: r.nearest }); });
+  const hits = [], put = (start, end) => { if (!own.some((o) => o.spans.some((s) => start < s.end && s.start < end)) && !hits.some((h) => start < h.end && h.start < end)) hits.push({ start, end }); };
+  const wanted = namesOf(names).sort((a, b) => b.length - a.length);
+  const short = (w) => w.length <= 5 && !/\s/.test(w) && SAME_NAMES.some((g) => g.indexOf(w) > 0) && !/^(?:stroke)$/.test(w);
+  for (const w of wanted) {
+    const words = w.match(/[\p{L}\p{N}]+/gu) || [];
+    if (!words.length || words.length > 9) continue;
+    const abbr = short(w), rx = new RegExp(`(?<![\\p{L}\\p{N}])${(abbr ? words.map((x) => x.toUpperCase()) : words).map(reLit).join("[^\\p{L}\\p{N}.;:]{1,4}")}(?![\\p{L}\\p{N}])`, abbr ? "gu" : "giu");
+    for (const m of text.matchAll(rx)) { if (hits.length >= 400) break; if (saysPatient(text, m.index, m.index + m[0].length, w)) put(m.index, m.index + m[0].length); }
+  }
+  if (code) for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}.])${reLit(code)}(?![\\p{L}\\p{N}]|\\.\\d)`, "gu"))) if (hits.length < 400 && saysPatient(text, m.index, m.index + m[0].length, "")) put(m.index, m.index + m[0].length);
+  const by = new Map();
+  for (const h of hits.sort((a, b) => a.start - b.start)) {
+    const page = pageAt(text, h.start), part = headingAt(text, h.start)?.name || "", near = own.find((o) => !text.slice(Math.min(o.spans[0].start, h.start), Math.max(o.spans.at(-1).end, h.end)).includes("\n") );
+    if (near) { near.spans = [...near.spans, h].sort((a, b) => a.start - b.start); continue; }  // on the line of HIDE's own words: one place
+    const key = `${page}|${part}|${headingAt(text, h.start)?.at ?? ""}`, have = by.get(key);
+    if (have) have.spans.push(h); else by.set(key, { spans: [h], page, part });
+  }
+  for (const o of own) { o.page = pageAt(text, o.spans[0].start); o.part = headingAt(text, o.spans[0].start)?.name || ""; }
+  return [...own, ...by.values()].sort((a, b) => a.spans[0].start - b.spans[0].start);
+}
 /** The document's text as HTML: "=== Page N ===" as a page break, "## " lines as headings, the found words marked. */
 function noteHtml(text, found = []) {
   let html = "", at = 0;
-  for (const f of found) { html += esc(text.slice(at, f.start)) + "<mark>" + esc(text.slice(f.start, f.end)).replace(/\n/g, "</mark>\n<mark>") + "</mark>"; at = f.end; }
+  for (const f of found) { html += esc(text.slice(at, f.start)) + (f.also ? '<mark class="also">' : "<mark>") + esc(text.slice(f.start, f.end)).replace(/\n/g, f.also ? '</mark>\n<mark class="also">' : "</mark>\n<mark>") + "</mark>"; at = f.end; }
   html += esc(text.slice(at));
   return html.split("\n").map((l) => {
-    const p = l.match(/^(?:<mark>)?=== Page (\d+) ===(?:<\/mark>)?\s*$/);
+    const p = l.match(/^(?:<mark[^>]*>)?=== Page (\d+) ===(?:<\/mark>)?\s*$/);
     if (p) return `<span class="pg-break">Page ${p[1]}</span>`;
-    return l.replace(/^((?:<mark>)?)##\s+(.*)$/, '$1<b class="nv-h">$2</b>').replace(/\*\*/g, "");
+    return l.replace(/^((?:<mark[^>]*>)?)##\s+(.*)$/, '$1<b class="nv-h">$2</b>').replace(/\*\*/g, "");
   }).join("\n").replace(/(<span class="pg-break">[^<]*<\/span>)\n/g, "$1").replace(/^<span class="pg-break">Page 1<\/span>/, "");
 }
 let nvWant = "orig";  // the side the reviewer chose last: the original (its evidence marked on the page) or its text
-let evid = null;      // the evidence shown now: { id, quote, page }, marked on both sides
+let evid = null;      // the evidence shown now: { id, quote, page }, marked on both sides; with every place of a condition, { places, at } too
+/** The place shown now, when the evidence is one of several places of a condition. */
+const placeNow = (quote) => (evid?.places && evid.quote === quote ? evid.places[evid.at] : null);
 function noteView(which) {
   const isOrig = which === "orig", box = $("#orig-view");
   $("#note-view").hidden = isOrig; box.hidden = !isOrig;
@@ -3886,7 +3995,7 @@ function zoomOriginal(step) {
   const box = $("#orig-view"), top = box.scrollTop / (box.scrollHeight || 1);
   zoomAt = step ? Math.max(0, Math.min(ZOOMS.length - 1, zoomAt + step)) : 0;
   local.set("hb-orig-zoom", ZOOMS[zoomAt]); setZoom();
-  const hl = $(".orig-hl, .orig-say", box);
+  const hl = $(".orig-hl:not(.also), .orig-say", box);
   if (hl) bringInto(box, hl); else box.scrollTop = top * box.scrollHeight;
 }
 let markNo = 0;
@@ -3895,7 +4004,7 @@ async function markOriginal(quote, page = 0) {
   const o = orig, x = cur(), mine = ++markNo;
   if (!o || !x || o.id !== x.id) return false;
   // a detail that names its page is never marked on another one: the same line can stand there with another date
-  const found = findOn(x.text, quote, page, true).found.filter((f) => !page || pageAt(x.text, f.start) === page);
+  const found = (placeNow(quote)?.spans || findOn(x.text, quote, page, true).found).filter((f) => !page || pageAt(x.text, f.start) === page);
   const clear = () => $$(".orig-hl, .orig-say", o.box).forEach((el) => el.remove());
   if (!found.length && !page) { clear(); return false; }
   // only the page the words are on is read, so a file of thousands of pages answers at once; all of them when they aren't there
@@ -3949,16 +4058,33 @@ async function markOriginal(quote, page = 0) {
   o.box.onwheel = o.box.onpointerdown = o.box.onkeydown = o.box.ontouchstart = () => { o.keep = null; };
   o.keep();
   drawOriginal(o, first.n).catch(() => {});
+  if (placeNow(quote)) markAlso(o, x, mine, evid.places.filter((p, i) => i !== evid.at).flatMap((p) => p.spans));
   return true;
+}
+/** The condition's other places on the original, marked more lightly, page after page behind the one that is shown. */
+async function markAlso(o, x, mine, spans) {
+  const boxes = (el, list, cls) => { for (const b of list) { const h = document.createElement("span"); h.className = cls; h.style.cssText = `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%`; el.append(h); } };
+  for (const f of spans) {
+    const n = pageAt(x.text, f.start) || (o.src.count === 1 ? 1 : 0), at = n && (pageSpan(x.text, n) || (o.src.count === 1 ? [0, x.text.length] : null));
+    if (!at || n > o.src.count || f.end > at[1]) continue;
+    let done = false;
+    if (o.src.text) {
+      const p = await ((o.near ||= new Map()).get(n) || o.near.set(n, o.src.text(n)).get(n)).catch(() => null);
+      if (mine !== markNo || orig !== o) return;
+      const hit = p?.text && sameInOriginal(x.text.slice(...at), { start: f.start - at[0], end: f.end - at[0] }, p.text);
+      if (hit) { boxes(o.pages[n - 1].el, p.boxes(hit.start, hit.end), "orig-hl also"); done = true; }
+    }
+    if (!done && x.spots) boxes(o.pages[n - 1].el, blocksAt(x.spots[n - 1], x.text.slice(...at), f.start - at[0], f.end - at[0]), "orig-hl block also");
+  }
 }
 /** Marks the evidence in the document's text and goes to it. */
 function markText(quote, page = 0) {
   const view = $("#note-view"), text = cur().text;
   if (view.hidden) return;  // marked when it is shown (noteView)
-  const { found } = findOn(text, quote, page, true);
+  const place = placeNow(quote), found = place ? evid.places.flatMap((p) => p.spans.map((f) => ({ ...f, also: p !== place }))).sort((a, b) => a.start - b.start || a.also - b.also).filter((f, i, all) => !all.some((o, k) => k !== i && (k < i || !o.also && f.also) && o.start < f.end && f.start < o.end)) : findOn(text, quote, page, true).found;
   if (!found.length) return;
   view.innerHTML = noteHtml(text, found);
-  bringInto(view, $("mark", view), 0.2);
+  bringInto(view, $("mark:not(.also)", view) || $("mark", view), 0.2);
 }
 /** Shows a detail's evidence on the side that is open, the original or the text; it stands marked on the other one too. */
 async function showInNote(quote, quiet = false, page = 0, name = "") {
@@ -3970,19 +4096,76 @@ async function showInNote(quote, quiet = false, page = 0, name = "") {
     if (found.length) quote = name;
   }
   if (!found.length) {  // the detail before it mustn't stay marked as if it were this one's evidence
-    evid = null; $$(".orig-hl, .orig-say", $("#orig-view")).forEach((el) => el.remove()); $$("mark", $("#note-view")).forEach((m) => m.replaceWith(...m.childNodes));
+    evid = null; drawPlaces(); $$(".orig-hl, .orig-say", $("#orig-view")).forEach((el) => el.remove()); $$("mark", $("#note-view")).forEach((m) => m.replaceWith(...m.childNodes));
     if (page && !$("#orig-view").hidden) { evid = { id: x.id, quote, page }; if (await showOriginal(x)) await markOriginal(quote, page); return; }
     if (quiet) return; toast("HIDE's words for this couldn't be found in the document's text. Please check it against the original with extra care.", "err"); return;
   }
   if (nearest && !missing.length && !quiet) toast("These aren't the document's exact words: the closest passage is marked.");
   if (missing.length && !quiet) toast(`The closest words are marked, but ${missing.join(", ")} isn't there. Please check this against the original with extra care.`, "err");
-  evid = { id: x.id, quote, page };
+  await showEvidence(x, { id: x.id, quote, page }, quiet);
+}
+async function showEvidence(x, now, quiet) {
+  const { quote, page } = evid = now;
+  drawPlaces();
   markText(quote, page);
   const box = $("#orig-view"), pane = () => (box.hidden ? $("#note-view") : box);
   if (!quiet && (pane().getBoundingClientRect().bottom < 0 || pane().getBoundingClientRect().top > innerHeight)) pane().scrollIntoView({ behavior: "smooth", block: "center" });
   if (box.hidden) return;
   const o = await showOriginal(x), shown = o && await markOriginal(quote, page);
   if (!shown && !quiet && cur() === x && evid?.quote === quote && box.isConnected && !box.hidden) noteView("text");  // not on its pages: in the text, then
+}
+
+// Every place of the condition the reviewer is on: listed in its row, each marked in the document, and stepped through.
+const placesKept = new WeakMap();  // the document's result -> { row's key: its places }
+const rowKey = (row) => (row?.dataset.code ? "c " + row.dataset.code : row?.dataset.nmd ? "n " + row.dataset.nmd : "");
+/** The places of a condition's row (a code's card or a named condition), worked out when it is first opened. */
+function placesFor(x, row) {
+  const key = row.dataset.code ? "c " + row.dataset.code + " " + (encOf(x)?.id ?? "") : row.dataset.nmd ? "n " + row.dataset.nmd : "";
+  if (!key || !x.text) return null;
+  if (!placesKept.has(x.result)) placesKept.set(x.result, new Map());
+  const kept = placesKept.get(x.result);
+  if (!kept.has(key)) {
+    let names, code = "", quotes;
+    if (row.dataset.code) {
+      const c = codesOf(x.result).find((k) => k.code === row.dataset.code), stated = statedOf(x.result);
+      names = [c?.condition, c?.description, ...(tiesOf(x.result).byCode.get(row.dataset.code) || []).map((i) => stated[i].condition)]; code = row.dataset.code; quotes = quotesOf(x, c);
+    } else { const c = statedOf(x.result)[+row.dataset.nmd]; names = [c.condition]; quotes = [c.quote || c.condition]; }
+    kept.set(key, placesOf(x.text, names.filter(Boolean), code, quotes));
+  }
+  return kept.get(key);
+}
+const placeName = (p) => [p.part, p.page ? `page ${p.page}` : ""].filter(Boolean).join(", ") || "In the text";
+const PLACES_SHOWN = 8;
+/** Lists the places in the open row, and the step buttons above the document. */
+function drawPlaces() {
+  const row = $("#result .cc.active, #result .nmd.active"), step = $("#np-places");
+  const on = evid?.places?.length > 1 && evid.id === cur()?.id && evid.row === rowKey(row);  // never another condition's places
+  $$("#result .cc-places").forEach((el) => el.remove());
+  if (step) { step.hidden = !on; if (on) $("b", step).textContent = `${evid.at + 1} of ${evid.places.length}`; }
+  if (!on) return;
+  const all = evid.places, from = evid.allPlaces || all.length <= PLACES_SHOWN + 1 ? 0 : Math.max(0, Math.min(evid.at - 3, all.length - PLACES_SHOWN)), shown = evid.allPlaces || all.length <= PLACES_SHOWN + 1 ? all : all.slice(from, from + PLACES_SHOWN);
+  const el = document.createElement("div");
+  el.className = "cc-places";
+  el.innerHTML = `<span class="cc-places-h">Found in ${all.length} places</span>${shown.map((p, i) => `<button type="button" data-place="${from + i}" aria-pressed="${from + i === evid.at}" title="${p.own ? "HIDE's evidence. " : ""}Show this place in the document">${esc(placeName(p))}</button>`).join("")}${shown.length < all.length ? `<button type="button" class="more" data-place-all>Show all ${all.length}</button>` : ""}`;
+  ($(".cc-said", row) || $(".cc-top", row) || $(".named", row)).after(el);
+}
+/** Goes to place `at` of the row's condition. */
+function goPlace(at, quiet = false) {
+  const x = cur(), p = evid?.places?.[at];
+  if (!x || !p) return;
+  showEvidence(x, { ...evid, at, quote: p.quote || `place ${at}` }, quiet);
+}
+/** A condition's evidence with all its other places; false when none of it is in the text (showInNote then says so). */
+function showPlaces(row, quote, quiet) {
+  const x = cur(), places = x && placesFor(x, row);
+  if (!places?.length) return false;
+  let at = places.findIndex((p) => p.quote === quote);
+  if (at < 0) { if (findOn(x.text, quote, 0, true).found.length) return false; at = 0; }  // the words of another of its names: shown as they are
+  const p = places[at];
+  if (!quiet && p.missing?.length) toast(`The closest words are marked, but ${p.missing.join(", ")} isn't there. Please check this against the original with extra care.`, "err");
+  else if (!quiet && p.nearest) toast("These aren't the document's exact words: the closest passage is marked.");
+  showEvidence(x, { id: x.id, row: rowKey(row), page: 0, quote: p.quote || `place ${at}`, places, at }, quiet);
+  return true;
 }
 
 // ---------------------------------------------------------------- one card per detail
@@ -4049,7 +4232,8 @@ function susCard(u, i, m) {
 function namedFix(m) {
   return `<div class="fix-grid"><label>What is wrong?<select data-nc-why><option value="">Choose…</option>${Object.entries(NAMED_WHY).map(([k, t]) => `<option value="${k}" ${m?.why === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
     <label>The right condition, if there is one<input type="text" data-nc-fix value="${esc(m?.fix || "")}"></label></div>
-    <input type="text" data-nc-note placeholder="A note (optional)" aria-label="A note on this condition" value="${esc(m?.note || "")}">`;
+    <input type="text" data-nc-note placeholder="A note (optional)" aria-label="A note on this condition" value="${esc(m?.note || "")}">
+    <input type="text" data-nc-expected ${EXPECT} value="${esc(m?.expected || "")}">`;
 }
 /** A named condition's ICD-10 codes, from HIDE's own list of conditions ("conditions": each with its code, or why it has
  * none, and the document's words): the ones whose name holds the named condition's words, else the ones coded from the
@@ -4110,7 +4294,7 @@ function namedRow(x, c, i, m) {
 function setNamed(i, v) {
   const marks = cur().review.named, prev = marks[i];
   if (prev?.verdict === v) delete marks[i];  // pressing the chosen answer again unmarks it
-  else marks[i] = v === "wrong" ? { verdict: "wrong", why: prev?.why || "", fix: prev?.fix || "", note: prev?.note || "" } : { verdict: "correct" };
+  else marks[i] = v === "wrong" ? { verdict: "wrong", why: prev?.why || "", fix: prev?.fix || "", note: prev?.note || "", ...(prev?.expected ? { expected: prev.expected } : {}) } : { verdict: "correct" };
   const row = $(`#result .nmd[data-nmd="${i}"]`), m = marks[i], now = m?.verdict || "";
   row.className = "nmd " + (now ? "v-" + now : "") + (row.classList.contains("active") ? " active" : "");
   $$("[data-nc]", row).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nc === now)));
@@ -4204,7 +4388,7 @@ function hccWhy(model, h) {
 let CODES = null;
 async function loadCodes() {
   if (CODES) return CODES;
-  const text = await (await fetch("codes.tsv")).text();
+  const [text, index] = await Promise.all([fetch("codes.tsv").then((r) => r.text()), fetch("terms.tsv").then((r) => (r.ok ? r.text() : "")).catch(() => "")]);
   const map = new Map(), list = [];
   for (const line of text.split(/\r?\n/)) {
     const [c, t, b] = line.split("\t");
@@ -4212,7 +4396,9 @@ async function loadCodes() {
     const e = { c, t, b: b === "1", k: c.replace(".", ""), low: t.toLowerCase() };
     map.set(c, e); list.push(e);
   }
-  return (CODES = { map, list });
+  // the code set's own Alphabetic Index: the words an entry stands under, words that may be said or not, its code
+  const terms = index.split(/\r?\n/).map((l) => l.split("\t")).filter((a) => map.has(a[2])).map(([said, also, c]) => ({ said: said.split(" "), also: also ? also.split(" ") : [], e: map.get(c) }));
+  return (CODES = { map, list, terms });
 }
 function normCode(s) {
   s = String(s || "").trim();
@@ -4221,26 +4407,47 @@ function normCode(s) {
   if (!c.includes(".") && c.length > 3) c = c.slice(0, 3) + "." + c.slice(3);
   return c;
 }
+// what documents call a condition, in the words the code list uses (HIDE's own word lists: rules/word_lists.yaml)
+const HIDE_WORDS = {"hyperopia": "hypermetropia", "arthroplasty": "presence joint implant prosthesis", "joint replacement": "presence joint implant prosthesis", "farsightedness": "hypermetropia", "nearsightedness": "myopia", "cancer": "malignant neoplasm", "carcinoma": "malignant neoplasm", "malignancy": "malignant neoplasm", "tumor": "neoplasm", "tumour": "neoplasm", "mass": "neoplasm", "metastatic": "secondary malignant neoplasm", "mets": "secondary malignant neoplasm", "smoker": "nicotine dependence tobacco", "smoking": "nicotine dependence tobacco", "cigarette": "nicotine dependence cigarettes", "tobacco": "nicotine", "vaping": "nicotine dependence", "heart attack": "myocardial infarction", "stroke": "cerebral infarction", "kidney": "renal", "renal": "kidney", "high blood pressure": "hypertension", "sugar": "diabetes", "colon": "colon intestine large", "broken": "fracture", "alcoholic": "alcohol dependence", "etoh": "alcohol", "drinker": "alcohol use", "obese": "obesity", "overweight": "overweight obesity", "allergic": "allergy", "afib": "atrial fibrillation", "regurgitation": "insufficiency", "distal": "lower end", "proximal": "upper end", "peripheral neuropathy": "polyneuropathy", "peripheral arterial disease": "peripheral angiopathy", "peripheral vascular disease": "peripheral angiopathy", "peripheral artery disease": "peripheral angiopathy", "chemotherapy": "cytoreductive cancer chemotherapy drug induced antineoplastic", "obesity hypoventilation": "obesity hypoventilation syndrome alveolar hypoventilation", "wheelchair bound": "dependence on wheelchair", "wheelchair dependent": "dependence on wheelchair", "wide-angle glaucoma": "open-angle glaucoma", "wide angle glaucoma": "open-angle glaucoma", "pedal edema": "localized edema", "leg edema": "localized edema", "ankle edema": "localized edema", "corneal": "cornea", "phthisical": "phthisis bulbi atrophic", "ocular": "ophthalmic", "manifestations": "complication", "neurological": "neurologic", "peripheral vascular disorder": "peripheral angiopathy", "memory problems": "amnesia memory loss", "memory problem": "amnesia memory loss", "memory loss": "amnesia", "epiretinal membrane": "macular degeneration puckering macula", "vitreous debris": "vitreous opacities", "borderline diabetes": "prediabetes prediabetic", "pre-diabetes": "prediabetes prediabetic", "toe": "foot joint", "toes": "foot joint", "great toe": "foot joint", "hallux": "foot joint", "mtp": "metatarsophalangeal foot joint", "metatarsophalangeal": "foot joint", "finger": "hand joint", "fingers": "hand joint", "thumb": "hand joint", "mcp": "metacarpophalangeal hand joint", "metacarpophalangeal": "hand joint", "htn": "hypertension", "dm": "diabetes mellitus", "t2dm": "type 2 diabetes mellitus", "t1dm": "type 1 diabetes mellitus", "dm2": "type 2 diabetes mellitus", "dmii": "type 2 diabetes mellitus", "dm1": "type 1 diabetes mellitus", "iddm": "diabetes mellitus using insulin, type not stated", "niddm": "type 2 diabetes mellitus", "ckd": "chronic kidney disease", "esrd": "end stage renal disease", "peg": "percutaneous endoscopic gastrostomy", "amd": "age-related macular degeneration", "armd": "age-related macular degeneration", "cnv": "choroidal neovascularization", "aki": "acute kidney injury", "copd": "chronic obstructive pulmonary disease", "chf": "heart failure", "hf": "heart failure", "hfref": "heart failure reduced ejection fraction systolic", "hfpef": "heart failure preserved ejection fraction diastolic", "cad": "coronary artery disease atherosclerotic heart disease", "mi": "myocardial infarction", "stemi": "st elevation myocardial infarction", "nstemi": "non st elevation myocardial infarction", "af": "atrial fibrillation", "gerd": "gastro esophageal reflux disease", "uti": "urinary tract infection", "uri": "upper respiratory infection", "bph": "benign prostatic hyperplasia", "osa": "obstructive sleep apnea", "cva": "cerebral infarction stroke", "tia": "transient ischemic attack", "dvt": "deep vein thrombosis", "pe": "pulmonary embolism", "hld": "hyperlipidemia", "dyslipidemia": "hyperlipidemia", "ra": "rheumatoid arthritis", "oa": "osteoarthritis", "sob": "shortness of breath", "cp": "chest pain", "n/v": "nausea vomiting", "abd": "abdominal", "mdd": "major depressive disorder", "gad": "generalized anxiety disorder", "adhd": "attention deficit hyperactivity disorder", "ptsd": "post traumatic stress disorder", "hiv": "human immunodeficiency virus", "tb": "tuberculosis", "ibs": "irritable bowel syndrome", "ibd": "inflammatory bowel disease", "pud": "peptic ulcer", "pvd": "peripheral vascular disease angiopathy", "pad": "peripheral arterial disease angiopathy", "dka": "diabetic ketoacidosis", "bmi": "body mass index", "lbp": "low back pain", "sle": "systemic lupus erythematosus", "ms": "multiple sclerosis", "als": "amyotrophic lateral sclerosis", "cll": "chronic lymphocytic leukemia", "aml": "acute myeloid leukemia", "nhl": "non hodgkin lymphoma", "ca": "carcinoma malignant neoplasm", "fx": "fracture", "lt": "left", "rt": "right", "bil": "bilateral", "hx": "history", "mr": "mitral regurgitation insufficiency", "tr": "tricuspid regurgitation insufficiency", "ar": "aortic regurgitation insufficiency", "oud": "opioid use disorder dependence", "aud": "alcohol use disorder dependence", "npdr": "nonproliferative diabetic retinopathy diabetes mellitus", "pdr": "proliferative diabetic retinopathy diabetes mellitus", "dme": "diabetic macular edema diabetes mellitus", "csme": "clinically significant diabetic macular edema diabetes mellitus"};
+const SMALL_WORDS = new Set("a an and by due for in is of on or other the to unspecified with".split(" "));
+const codeWords = (t) => (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter((w) => !SMALL_WORDS.has(w));
+/** The codes for what was typed: a code's beginning, or a condition by any name a document gives it. The entries that say
+    the least besides those words come first, so a condition's plain name gives its usual code. */
 function searchCodes(q) {
-  if (!CODES) return [];
   q = q.trim();
-  if (!q) return [];
+  if (!CODES || !q) return [];
   if (/^[A-Za-z]\d/.test(q)) {
     const k = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
     return CODES.list.filter((e) => e.k.startsWith(k)).sort((a, b) => b.b - a.b || a.k.length - b.k.length).slice(0, 10);
   }
-  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
-  if (!words.length) return [];
-  const out = [];
-  for (const e of CODES.list) {
-    if (e.b && words.every((w) => e.low.includes(w))) { out.push(e); if (out.length >= 60) break; }
+  const low = codeWords(q).join(" "), asks = new Set([low]), best = new Map();
+  if (low.length < 2) return [];
+  for (const [k, v] of Object.entries(HIDE_WORDS)) if (` ${low} `.includes(` ${k.toLowerCase()} `)) asks.add(codeWords(` ${low} `.replace(` ${k.toLowerCase()} `, ` ${v} `)).join(" "));
+  for (const g of SAME_NAMES) if (g.includes(low)) for (const n of g) asks.add(codeWords(n).join(" "));
+  const all = [...asks].map((a) => a.split(" ")).filter((a) => a[0]);
+  const rate = (said, also, e, k) => {
+    if (!e.b) return;
+    for (const words of all) {
+      let part = 0;  // words only begun: "hyperten" while typing
+      const hit = new Set();
+      if (!words.every((w) => { let n = said.indexOf(w); if (n >= 0) { hit.add(n); return true; } if (also.includes(w)) return true; if (w.length < 3) return false; n = said.findIndex((s) => s.startsWith(w)); if (n < 0) return false; hit.add(n); part++; return true; })) continue;
+      const points = (said.length - hit.size) * 4 + part * 2 + k, was = best.get(e);
+      if (was === undefined || points < was) best.set(e, points);
+    }
+  };
+  for (const t of CODES.terms) rate(t.said, t.also, t.e, 0);
+  for (const e of CODES.list) if (e.b) rate(e.words ||= codeWords(e.t), [], e, 1);
+  let out = [...best].sort((a, b) => a[1] - b[1] || a[0].t.length - b[0].t.length || a[0].c.localeCompare(b[0].c)).map(([e]) => e);
+  if (!out.length) {  // nothing holds all of the words: what holds most of them
+    const words = [...new Set(all.flat())].filter((w) => w.length > 2 && !PLACE_WORDS.has(w)), need = Math.max(2, Math.ceil(words.length / 2));
+    out = CODES.list.filter((e) => e.b).map((e) => [words.filter((w) => e.words.includes(w)).length, e]).filter(([n]) => n >= need).sort((a, b) => b[0] - a[0] || a[1].t.length - b[1].t.length).map(([, e]) => e);
   }
-  return out.sort((a, b) => a.t.length - b.t.length).slice(0, 10);
+  return out.slice(0, 10);
 }
-/** Names a typed code when it's in the list. Testers can enter anything, so nothing here is an error. */
 /** The codes a tester gave in place of a wrong one: one or several, kept as "I34.0, I35.1". */
 const withList = (r) => String(r?.with || "").split(/\s*,\s*/).filter(Boolean);
 const WITH_ASK = "Type the right code, or words to search for it", WITH_MORE = "Add another code, if it needs more than one";
+/** Names a typed code when it's in the list. Testers can enter anything, so nothing here is an error. */
 function checkCode(raw) {
   const c = normCode(raw), e = CODES?.map.get(c);
   return { code: c, text: e ? `${c} · ${e.t}` : "", title: e?.t || "" };
@@ -4308,6 +4515,9 @@ function finalCodes(x) {
   (rv.missedCodes || []).forEach((m) => put(m.code));
   return out;
 }
+/** What the reviewer says HIDE should have given instead. */
+const expectedOf = (m) => (m && m.verdict !== "correct" && m.expected || "").trim();
+const EXPECT = 'placeholder="Expected HIDE outcome: what should HIDE have given? (optional)" aria-label="Expected HIDE outcome"';
 /** Why a code is wrong, in full: what the reviewer chose, and what they wrote. */
 const codeWhy = (m) => [m?.verdict === "wrong" && m.cond === "no" ? "The patient doesn't have it" : m?.verdict === "wrong" && m.cond === "yes" ? "True, but it shouldn't be coded" : "", m?.cond === "no" && m.why && m.why !== "other" ? NAMED_WHY[m.why] : "", (m?.reason || "").trim()].filter(Boolean).join(". ");
 const CODE_CHECK = (m) => (!m ? "Not checked" : m.verdict === "wrong" && m.cond ? (m.cond === "no" ? "Wrong: the patient doesn't have it" : "Wrong: true, but not to be coded") : { correct: "Right", details: "Right code, wrong details", wrong: "Wrong", replace: "Needs a different code" }[m.verdict]);
@@ -4345,10 +4555,16 @@ function codeFix(m) {
     <div class="codebox" ${way === "replace" ? "" : "hidden"}><input type="text" class="fix-code" placeholder="${withList(m).length ? WITH_MORE : WITH_ASK}" aria-label="The right code"><div class="code-check"></div>
       <ul class="item-list with-list">${withList(m).map((w) => `<li><b class="mono">${esc(w)}</b><span class="grow">${esc(CODES?.map.get(w)?.t || "")}</span><button class="btn sm" type="button" data-unwith="${esc(w)}">Remove</button></li>`).join("")}</ul></div>
     ${way === "no" ? `<select data-kw-why aria-label="Why the patient doesn't have it"><option value="">What does the document say?</option>${NOT_THEIRS.map((k) => `<option value="${k}" ${m.why === k ? "selected" : ""}>${esc(k === "other" ? "Something else" : NAMED_WHY[k])}</option>`).join("")}</select>` : ""}
-    <textarea class="fix-reason" placeholder="${esc(ask)}" aria-label="Reason" ${way || m.reason ? "" : "hidden"}>${esc(m.reason || "")}</textarea>`;
+    <textarea class="fix-reason" placeholder="${esc(ask)}" aria-label="Reason" ${way || m.reason ? "" : "hidden"}>${esc(m.reason || "")}</textarea>
+    <textarea class="fix-reason fix-expected" ${EXPECT} ${way || m.expected ? "" : "hidden"}>${esc(m.expected || "")}</textarea>`;
+}
+/** HIDE's quotes for a code: the ones of the encounter shown, else all. */
+function quotesOf(x, c) {
+  const enc = encOf(x), here = enc?.ids && (c?.found_in || []).filter((f) => enc.ids.has(String(f.visit))).flatMap((f) => f.evidence || []);
+  return (here?.length ? here : [c?.evidence || []].flat()).filter(Boolean);
 }
 function codeCard(x, c) {
-  const m = x.review.codes[c.code] || {}, v = m.verdict || "", enc = encOf(x), here = enc?.ids && (c.found_in || []).filter((f) => enc.ids.has(String(f.visit))).flatMap((f) => f.evidence || []), quotes = (here?.length ? here : [c.evidence || []].flat()).filter(Boolean);
+  const m = x.review.codes[c.code] || {}, v = m.verdict || "", quotes = quotesOf(x, c);
   const name = cap(String(c.condition || c.description || c.code)), stated = statedOf(x.result), names = (tiesOf(x.result).byCode.get(c.code) || []).map((i) => ({ ...stated[i], m: x.review.named[i] }));
   const own = nstems(name), others = names.filter((n) => !nsub(nstems(n.condition), own));  // a name the row doesn't show yet: what is being approved is said
   const hand = names.filter((n) => n.m && !n.m.via && n.m.verdict === "wrong");
@@ -4431,6 +4647,7 @@ function redrawCode(x, code, focus) {
   old.outerHTML = codeCard(x, list[i]);
   const card = $(`#result .cc[data-code="${CSS.escape(code)}"]`);
   card.classList.toggle("active", on);
+  if (on) drawPlaces();
   wireCode(card);
   if (focus) $(focus, card)?.focus();
 }
@@ -4448,7 +4665,7 @@ function wireCode(card) {
 function setCode(x, code, v) {
   const marks = x.review.codes, prev = marks[code], bad = prev && prev.verdict !== "correct";
   if (v === "correct" ? prev?.verdict === "correct" : bad) delete marks[code];
-  else marks[code] = v === "correct" ? { verdict: "correct" } : { verdict: "wrong", reason: prev?.reason || "" };
+  else marks[code] = v === "correct" ? { verdict: "correct" } : { verdict: "wrong", reason: prev?.reason || "", ...(prev?.expected ? { expected: prev.expected } : {}) };
   followCodes(x, [code]); changed(); redrawCode(x, code, marks[code]?.verdict === "wrong" ? ".ways button" : "");
 }
 function wireCodes() {
@@ -4461,7 +4678,7 @@ function codeClick(e, x) {
   if (sh) { condShow = sh.dataset.show; applyShow(); active = 0; setActive(0, false); return true; }
   if (kv) setCode(x, kv.closest(".cc").dataset.code, kv.dataset.kv);
   else if (kw) {
-    const code = kw.closest(".cc").dataset.code, prev = x.review.codes[code] || {}, k = kw.dataset.kw, keep = { reason: prev.reason || "" };
+    const code = kw.closest(".cc").dataset.code, prev = x.review.codes[code] || {}, k = kw.dataset.kw, keep = { reason: prev.reason || "", ...(prev.expected ? { expected: prev.expected } : {}) };
     x.review.codes[code] = k === "replace" ? { verdict: "replace", with: prev.with || "", ...keep } : k === "details" ? { verdict: "details", ...keep } : { verdict: "wrong", cond: k, ...(k === "no" && prev.why ? { why: prev.why } : {}), ...keep };
     followCodes(x, [code]); changed(); redrawCode(x, code, k === "replace" ? ".fix-code" : k === "no" ? "[data-kw-why]" : ".fix-reason");
   } else if (un) {
@@ -4474,7 +4691,7 @@ function codeClick(e, x) {
     form.hidden = !c && !form.hidden;
     if (form.hidden) return true;
     // the code HIDE held back, when it says which; else the condition's words, to search with
-    const held = c && !/unrelated|nothing to do with/.test(c.why_not_coded || "") && String(c.why_not_coded || "").match(/^[A-Z]\d[0-9A-Z](?:\.[0-9A-Z]{1,4})?(?= )/)?.[0];
+    const held = c && !/unrelated|nothing to do with/.test(c.why_not_coded || "") && String(c.why_not_coded || "").match(/^[A-Z]\d[0-9A-Z](?:\.[0-9A-Z]{1,4})?(?=[ :])/)?.[0];
     $("#kc-code").value = c ? held || String(c.condition || "") : "";
     $("#kc-reason").value = c?.quotes?.[0] || "";
     form.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -4496,7 +4713,11 @@ function codeClick(e, x) {
 async function addCode(x) {
   await loadCodes().catch(() => {});
   const r = checkCode($("#kc-code").value), reason = $("#kc-reason").value.trim();
-  if (!/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/.test(r.code)) { toast("Pick a code from the list, or press Add without a code.", "err"); $("#kc-code").focus(); return; }
+  if (!/^[A-Z]\d[0-9A-Z](\.[0-9A-Z]{1,4})?$/.test(r.code)) {  // a name: the codes for it are shown, to choose from
+    const some = searchCodes($("#kc-code").value).length;
+    toast(some ? "Choose the code from the list under the name." : "No code was found for that name. Try other words, type the code, or press Add without a code.", some ? "" : "err");
+    $("#kc-code").focus(); $("#kc-code").dispatchEvent(new Event("input")); return;
+  }
   if (!reason) { toast("Please add where the document says it.", "err"); $("#kc-reason").focus(); return; }
   if (codesOf(x.result).some((c) => c.code === r.code) || x.review.missedCodes.some((m) => m.code === r.code)) { toast(`${r.code} is already in the list.`, "err"); return; }
   x.review.missedCodes.push({ code: r.code, title: r.title, reason, ...addedIn(x) });
@@ -4508,7 +4729,7 @@ function codeReport(list) {
   return { report: "ICD-10 coder manual test", app: APP, tester: settings.name || "", created: new Date().toISOString(),
     cases: list.filter((x) => x.result.coding).map((x, i) => ({ case: i + 1, note: x.text, comment: x.review?.comment || "",
       coder_codes: codesOf(x.result).map((c) => { const m = x.review?.codes?.[c.code]; return { code: c.code, description: c.description, condition: c.condition, part: c.part, confidence: c.confidence, needs_review: !!c.needs_review, evidence: [c.evidence || []].flat(),
-        verdict: m?.verdict || "not checked", replace_with: m?.with || null, tester_reason: codeWhy(m) || null }; }),
+        verdict: m?.verdict || "not checked", replace_with: m?.with || null, tester_reason: codeWhy(m) || null, expected: expectedOf(m) || null }; }),
       missed: x.review?.missedCodes || [], not_coded: x.result.coding.not_coded || [],
       hcc_identified: HCC ? Object.fromEntries(HCC_MODELS.map(([m]) => [m, hccFound(finalCodes(x), m, hccPatient(x.result.coding)).map((h) => ({ hcc: h.hcc, label: h.label, codes: h.codes.map((k) => k.code), counted: h.counted }))])) : {} })) };
 }
@@ -4521,6 +4742,11 @@ function exportCodes() {
 
 /** What else the full service adds: the record sorted under its categories, and the quality measures. To read, not to mark. */
 const MEASURE = { met: "good", "not met": "warn", unknown: "", excluded: "", "not applicable": "" };
+/** The encounters HIDE left out for their date, said on top of the document. */
+function leftByDate(res) {
+  const l = res?.left_out_encounters, n = l?.encounters?.length;
+  return n ? `${n === 1 ? "One encounter or report" : `${n} encounters and reports`} from before ${niceDay(l.since)} ${n === 1 ? "was" : "were"} left out: ${l.encounters.slice(0, 6).map((e) => niceDay(e.date) + (e.pages?.length ? ` (page ${e.pages[0]}${e.pages.length > 1 ? " on" : ""})` : "")).join(", ")}${n > 6 ? " and more" : ""}.` : "";
+}
 /** The steps that did not finish, said on top of every page. */
 function failedSteps(res) {
   const STEP = { extract: "reading the details", organise: "sorting the document", conditions: "reading the conditions", understand: "judging the facts together", code: "finding the codes", suspect: "the suspecting questions", quality: "the quality measures" };
@@ -4732,6 +4958,7 @@ function renderResult(samePane = false) {
   if (x.state !== "done") followCodes(x);
   const stuck = failedSteps(res);
   if (stuck) warns.unshift(stuck);
+  if (leftByDate(res)) warns.push(leftByDate(res));
   let n = 0;
   const filled = [], empty = [], left = leftOf(res).filter((l) => inEnc(enc, l.visits)), unread = unreadOf(res).filter((u) => inEnc(enc, u.visits) && !rv.missed.some((m) => m.where && m.where === u.quote && Object.values(m.v).some((v) => v && (u.what.toLowerCase().includes(v.toLowerCase()) || v.toLowerCase().includes(u.what.toLowerCase())))));
   for (const [g, title] of GROUPS) {
@@ -4754,6 +4981,7 @@ function renderResult(samePane = false) {
   box.innerHTML = `<div class="review">
     <aside class="card note-pane">
       <div class="np-head">${orig ? `<span class="seg np-view" role="group" aria-label="Show"><button type="button" data-nv="orig" aria-pressed="false">Original</button><button type="button" data-nv="text" aria-pressed="true">Text</button></span>
+        <span class="seg np-places" id="np-places" role="group" aria-label="This condition's places in the document" hidden><button type="button" data-step="-1" aria-label="The place before" title="The place before">‹</button><b></b><button type="button" data-step="1" aria-label="The next place" title="The next place">›</button></span>
         <span class="seg" id="np-zoom" role="group" aria-label="Size of the original" hidden><button type="button" data-oz="-1" aria-label="Smaller">−</button><button type="button" data-oz="0" title="As wide as this side">Fit</button><button type="button" data-oz="1" aria-label="Larger">+</button></span>
         <button class="btn sm" type="button" id="np-pdf" title="Open the original in a new tab">New tab</button>` : "<h2>The document</h2>"}</div>
       <div class="note-view" id="note-view" tabindex="0" aria-label="The document's text"></div>
@@ -4789,6 +5017,7 @@ function renderResult(samePane = false) {
     </div>
     </div></div>`;
   $$("[data-nv]", box).forEach((b) => (b.onclick = () => { nvWant = b.dataset.nv; noteView(nvWant); }));
+  if ($("#np-places")) $("#np-places").onclick = (e) => { const k = e.target.closest("[data-step]"), n = evid?.places?.length; if (k && n) goPlace((evid.at + +k.dataset.step + n) % n, true); };
   if ($("#np-zoom")) $("#np-zoom").onclick = (e) => { const k = e.target.closest("[data-oz]"); if (k) zoomOriginal(+k.dataset.oz); };
   setZoom();
   if (pane) { $(".note-pane", box).replaceWith(pane); scrolls.forEach(([v, y]) => { v.scrollTop = y; }); }
@@ -4834,7 +5063,10 @@ $("#result").addEventListener("click", (e) => {
   const x = cur();
   if (!x) return;
   const q = e.target.closest("button.quote, button.quote-chip");
-  if (q) { showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0, q.dataset.n); return; }
+  const pl = e.target.closest("[data-place]");
+  if (pl) { goPlace(+pl.dataset.place); return; }
+  if (e.target.closest("[data-place-all]")) { evid.allPlaces = true; drawPlaces(); return; }
+  if (q) { const row = q.closest(".cc[data-code], .nmd"); if (row && showPlaces(row, q.dataset.q, false)) return; showInNote(q.dataset.q || q.textContent, false, +q.dataset.p || 0, q.dataset.n); return; }
   const er = e.target.closest("[data-enc]"), es = e.target.closest("[data-enc-step]");
   if (er) { showEnc(x, er.dataset.enc); return; }
   if (es) { if (es.dataset.paneNext) paneShown.delete(x.id); const all = encountersOf(x.result), to = all[all.indexOf(encOf(x)) + +es.dataset.encStep]; if (to) { showEnc(x, to.id); $("#result .enc").scrollIntoView({ block: "start" }); } return; }
@@ -4847,7 +5079,7 @@ $("#result").addEventListener("click", (e) => {
     return;
   }
   const row = e.target.closest(".cc[data-code], .sus, .nmd");
-  if (row && !row.classList.contains("active")) setActive(rowsOf().indexOf(row), false, !e.target.closest("button, input, textarea, select, label"));
+  if (row && (!row.classList.contains("active") || (!evid || (evid.row || "") !== rowKey(row)) && !e.target.closest("button, input, textarea, select, label"))) setActive(rowsOf().indexOf(row), false, !e.target.closest("button, input, textarea, select, label"));
   if (codeClick(e, x)) return;
   const card0 = e.target.closest(".it");
   if (e.target.closest("[data-reread]")) { rereadCurrent(); return; }
@@ -4936,7 +5168,8 @@ $("#result").addEventListener("input", (e) => {
   const x = cur();
   if (!x) return;
   if (e.target.id === "comment") { x.review.comment = e.target.value; changed(); return; }
-  if (e.target.matches(".fix-reason")) { const m = x.review.codes[e.target.closest(".cc").dataset.code]; if (m) { m.reason = e.target.value; changed(); } return; }
+  if (e.target.matches(".cc .fix-expected")) { const m = x.review.codes[e.target.closest(".cc").dataset.code]; if (m) { m.expected = e.target.value; changed(); } return; }
+  if (e.target.matches(".cc .fix-reason")) { const m = x.review.codes[e.target.closest(".cc").dataset.code]; if (m) { m.reason = e.target.value; changed(); } return; }
   if (e.target.matches("[data-kw-why]")) {
     const code = e.target.closest(".cc").dataset.code, m = x.review.codes[code];
     if (m) { m.why = e.target.value; followCodes(x, [code]); changed(); }
@@ -4950,6 +5183,7 @@ $("#result").addEventListener("input", (e) => {
     if (e.target.matches("[data-nc-why]")) m.why = e.target.value;
     else if (e.target.matches("[data-nc-fix]")) m.fix = e.target.value.trim();
     else if (e.target.matches("[data-nc-note]")) m.note = e.target.value;
+    else if (e.target.matches("[data-nc-expected]")) m.expected = e.target.value;
     changed();
     return;
   }
@@ -4978,7 +5212,7 @@ $("#result").addEventListener("input", (e) => {
 $("#result").addEventListener("keydown", (e) => {  // Enter in a "missed" form adds it
   if (e.key === "Enter" && e.target.id === "kc-reason") { e.preventDefault(); e.stopPropagation(); $("[data-kc-ok]").click(); return; }
   if (e.key === "Enter" && e.target.matches("[data-sus-new]")) { e.preventDefault(); e.stopPropagation(); $("[data-sus-ok]").click(); return; }
-  if (e.key === "Enter" && e.target.matches(".sus-note, [data-nc-fix], [data-nc-note]")) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.key === "Enter" && e.target.matches(".sus-note, [data-nc-fix], [data-nc-note], [data-nc-expected]")) { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === "Enter" && e.target.matches("[data-miss], [data-miss-where]")) { e.preventDefault(); e.stopPropagation(); $("[data-miss-add]", e.target.closest(".miss-form")).click(); }
 });
 /** The rows of the step shown, in order: conditions, suspects or details. */
@@ -4989,9 +5223,10 @@ function setActive(i, scroll = true, show = scroll) {
   if (!cards.length) return;
   active = Math.max(0, Math.min(cards.length - 1, i));
   cards[active].classList.add("active");
+  drawPlaces();
   if (scroll) cards[active].scrollIntoView({ block: "center", behavior: "smooth" });
   const q = show && $("button.quote, button.quote-chip", cards[active]);
-  if (q) showInNote(q.dataset.q, true, +q.dataset.p || 0, q.dataset.n);  // its words marked beside it
+  if (q && !(cards[active].matches(".cc[data-code], .nmd") && showPlaces(cards[active], q.dataset.q, true))) showInNote(q.dataset.q, true, +q.dataset.p || 0, q.dataset.n);  // its words marked beside it
 }
 document.addEventListener("keydown", (e) => {
   if ($("#tab-review").hidden || !cur() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -5031,6 +5266,7 @@ function changed() {
   const x = cur();
   if (!x) return;
   x.rev = (x.rev || 0) + 1;
+  if (settings.name && x.review) x.review.by = settings.name;
   saveQueue();
   tallyBar();
 }
